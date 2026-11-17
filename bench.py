@@ -127,7 +127,7 @@ def run_cifar(a):
     tr, te = get(True), get(False)
     prep = lambda d: torch.tensor(d.data).float().div(255).permute(0, 3, 1, 2)
     xtr, xte = prep(tr), prep(te); mu, sd = xtr.mean((0, 2, 3), keepdim=True), xtr.std((0, 2, 3), keepdim=True)
-    xtr, xte = ((x - mu) / sd).to(DEV), ((xte - mu) / sd).to(DEV)
+    xtr, xte = ((xtr - mu) / sd).to(DEV), ((xte - mu) / sd).to(DEV)
     ytr, yte = torch.tensor(tr.targets, device=DEV), torch.tensor(te.targets, device=DEV)
     model = cnn().to(DEV); opt = make_opt(model, a)
     per_epoch = math.ceil(len(xtr) / a.batch); a.steps = a.epochs * per_epoch; it = 0; curve = []
@@ -155,8 +155,8 @@ def run_sst2(a):
     from transformers import AutoTokenizer, AutoModelForSequenceClassification
     name = "distilbert-base-uncased"
     tok, ds = AutoTokenizer.from_pretrained(name), load_dataset("nyu-mll/glue", "sst2")
-    enc = lambda d: (tok(d["sentence"], truncation=True, max_length=64, padding="max_length", return_tensors="pt"),
-                     torch.tensor(d["label"]))
+    enc = lambda d: (tok(list(d["sentence"]), truncation=True, max_length=64, padding="max_length", return_tensors="pt"),
+                     torch.tensor(list(d["label"])))
     (xtr, ytr), (xva, yva) = enc(ds["train"]), enc(ds["validation"])
     model = AutoModelForSequenceClassification.from_pretrained(name, num_labels=2).to(DEV); opt = make_opt(model, a)
     a.steps = a.epochs * math.ceil(len(ytr) / a.batch); every = a.steps // 20; it = 0; curve = []

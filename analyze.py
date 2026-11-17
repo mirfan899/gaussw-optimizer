@@ -41,7 +41,7 @@ def summarize(runs):
         rows = {}
         for (s, lr), c in curves.items():
             st = first_step(c, target, hi)
-            if st is not None and (s not in rows or st < rows[s]["steps"]):
+            if st is not None and (s not in rows or rows[s]["steps"] is None or st < rows[s]["steps"]):
                 rows[s] = {"lr": lr, "steps": st, "final": best(c)}
             rows.setdefault(s, {"lr": None, "steps": None, "final": (max if hi else min)(best(x) for (s2, _), x in curves.items() if s2 == s)})
         base = rows["adamw"]["steps"]

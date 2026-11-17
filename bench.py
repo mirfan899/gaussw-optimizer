@@ -1,8 +1,9 @@
-"""Benchmarks GaussW against AdamW. Writes one JSON per run.
+"""Benchmarks GaussW against AdamW. Writes one JSON per run with a dense learning curve, so the number of steps
+needed to reach a target can be read off afterwards (the main question: does GaussW train in fewer steps?).
 
-  gpt:   character-level GPT on tiny-shakespeare. Reports val loss, val loss after 4-bit round-to-nearest
-         quantization of every Linear weight (per output channel), and the weights' excess kurtosis / max |z|.
-  cifar: small CNN on CIFAR-10, test accuracy.
+  gpt:   character-level GPT on tiny-shakespeare, from scratch (val loss; also 4-bit quantized val loss, kurtosis).
+  cifar: small CNN on CIFAR-10, from scratch (test accuracy).
+  sst2:  fine-tuning pretrained DistilBERT on SST-2 sentiment (validation accuracy).
 
   python bench.py --task gpt --opt gaussw --lr 1e-3 --tau 2 --mode outward --seed 0 --out run.json
 """
@@ -54,8 +55,8 @@ def make_opt(model, a):
     rest = [p for n, p in model.named_parameters() if p.dim() < 2]      # biases and norms: no weight decay
     groups = [dict(params=decay, weight_decay=a.wd), dict(params=rest, weight_decay=0.0)]
     if a.opt == "adamw":
-        return torch.optim.AdamW(groups, lr=a.lr, betas=(0.9, 0.95))
-    return GaussW(groups, lr=a.lr, betas=(0.9, 0.95), tau=a.tau, mode=a.mode, normalize=a.normalize,
+        return torch.optim.AdamW(groups, lr=a.lr, betas=(0.9, a.beta2))
+    return GaussW(groups, lr=a.lr, betas=(0.9, a.beta2), tau=a.tau, mode=a.mode, normalize=a.normalize,
                   per_row=a.per_row, floor=a.floor)
 
 
@@ -113,7 +114,7 @@ def run_gpt(a):
         loss = F.cross_entropy(model(x).flatten(0, 1), y.flatten())
         opt.zero_grad(set_to_none=True); loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
-        if (it + 1) % (a.steps // 10) == 0:
+        if (it + 1) % (a.steps // 20) == 0:
             curve.append((it + 1, val_loss())); print(f"  step {it + 1} val {curve[-1][1]:.4f}", flush=True)
     res = {"val_loss": curve[-1][1], "curve": curve, **weight_stats(model)}
     quantize_(model, 4); res["val_loss_w4"] = val_loss()
@@ -149,18 +150,50 @@ def run_cifar(a):
     return {"test_acc": curve[-1][1], "curve": curve, **weight_stats(model)}
 
 
+def run_sst2(a):
+    from datasets import load_dataset
+    from transformers import AutoTokenizer, AutoModelForSequenceClassification
+    name = "distilbert-base-uncased"
+    tok, ds = AutoTokenizer.from_pretrained(name), load_dataset("nyu-mll/glue", "sst2")
+    enc = lambda d: (tok(d["sentence"], truncation=True, max_length=64, padding="max_length", return_tensors="pt"),
+                     torch.tensor(d["label"]))
+    (xtr, ytr), (xva, yva) = enc(ds["train"]), enc(ds["validation"])
+    model = AutoModelForSequenceClassification.from_pretrained(name, num_labels=2).to(DEV); opt = make_opt(model, a)
+    a.steps = a.epochs * math.ceil(len(ytr) / a.batch); every = a.steps // 20; it = 0; curve = []
+
+    @torch.no_grad()
+    def acc():
+        model.eval(); c = 0
+        for i in range(0, len(yva), 256):
+            out = model(input_ids=xva["input_ids"][i:i + 256].to(DEV), attention_mask=xva["attention_mask"][i:i + 256].to(DEV))
+            c += (out.logits.argmax(1).cpu() == yva[i:i + 256]).sum().item()
+        model.train(); return 100 * c / len(yva)
+
+    model.train()
+    for ep in range(a.epochs):
+        for idx in torch.randperm(len(ytr)).split(a.batch):
+            for g in opt.param_groups: g["lr"] = lr_at(it, a)
+            out = model(input_ids=xtr["input_ids"][idx].to(DEV), attention_mask=xtr["attention_mask"][idx].to(DEV),
+                        labels=ytr[idx].to(DEV))
+            opt.zero_grad(set_to_none=True); out.loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); it += 1
+            if it % every == 0:
+                curve.append((it, acc())); print(f"  step {it} acc {curve[-1][1]:.2f}", flush=True)
+    return {"val_acc": curve[-1][1], "curve": curve, **weight_stats(model)}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--task", choices=["gpt", "cifar"], required=True)
+    ap.add_argument("--task", choices=["gpt", "cifar", "sst2"], required=True)
     ap.add_argument("--opt", choices=["adamw", "gaussw"], required=True)
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
     ap.add_argument("--tau", type=float, default=2.0); ap.add_argument("--mode", default="outward")
     ap.add_argument("--floor", type=float, default=0.0); ap.add_argument("--normalize", action="store_true")
-    ap.add_argument("--per_row", action="store_true")
+    ap.add_argument("--per_row", action="store_true"); ap.add_argument("--beta2", type=float, default=0.999)
     ap.add_argument("--steps", type=int, default=3000); ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--batch", type=int, default=64); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(); torch.manual_seed(a.seed); t0 = time.time()
-    res = run_gpt(a) if a.task == "gpt" else run_cifar(a)
+    res = {"gpt": run_gpt, "cifar": run_cifar, "sst2": run_sst2}[a.task](a)
     res.update(config=vars(a), seconds=time.time() - t0)
     json.dump(res, open(a.out, "w"), indent=1); print(json.dumps({k: v for k, v in res.items() if k not in ("curve", "config")}))

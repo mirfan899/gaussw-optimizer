@@ -1,0 +1,166 @@
+"""Benchmarks GaussW against AdamW. Writes one JSON per run.
+
+  gpt:   character-level GPT on tiny-shakespeare. Reports val loss, val loss after 4-bit round-to-nearest
+         quantization of every Linear weight (per output channel), and the weights' excess kurtosis / max |z|.
+  cifar: small CNN on CIFAR-10, test accuracy.
+
+  python bench.py --task gpt --opt gaussw --lr 1e-3 --tau 2 --mode outward --seed 0 --out run.json
+"""
+import argparse, json, math, os, time, urllib.request
+import torch, torch.nn as nn, torch.nn.functional as F
+from gaussw import GaussW
+
+DEV = "cuda" if torch.cuda.is_available() else "cpu"
+
+
+# ---------------------------------------------------------------- models
+class Block(nn.Module):
+    def __init__(self, d, h):
+        super().__init__()
+        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.attn, self.proj, self.h = nn.Linear(d, 3 * d), nn.Linear(d, d), h
+        self.mlp = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
+
+    def forward(self, x):
+        B, T, C = x.shape
+        q, k, v = self.attn(self.ln1(x)).split(C, 2)
+        q, k, v = (t.view(B, T, self.h, C // self.h).transpose(1, 2) for t in (q, k, v))
+        y = F.scaled_dot_product_attention(q, k, v, is_causal=True).transpose(1, 2).reshape(B, T, C)
+        x = x + self.proj(y)
+        return x + self.mlp(self.ln2(x))
+
+
+class GPT(nn.Module):
+    def __init__(self, vocab, d=256, layers=4, heads=4, block=256):
+        super().__init__()
+        self.tok, self.pos = nn.Embedding(vocab, d), nn.Embedding(block, d)
+        self.blocks = nn.Sequential(*[Block(d, heads) for _ in range(layers)])
+        self.ln, self.head = nn.LayerNorm(d), nn.Linear(d, vocab, bias=False)
+
+    def forward(self, idx):
+        x = self.tok(idx) + self.pos(torch.arange(idx.shape[1], device=idx.device))
+        return self.head(self.ln(self.blocks(x)))
+
+
+def cnn():
+    c = lambda i, o: nn.Sequential(nn.Conv2d(i, o, 3, padding=1), nn.BatchNorm2d(o), nn.ReLU())
+    return nn.Sequential(c(3, 64), c(64, 64), nn.MaxPool2d(2), c(64, 128), c(128, 128), nn.MaxPool2d(2),
+                         c(128, 256), nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(256, 10))
+
+
+# ---------------------------------------------------------------- helpers
+def make_opt(model, a):
+    decay = [p for n, p in model.named_parameters() if p.dim() >= 2]
+    rest = [p for n, p in model.named_parameters() if p.dim() < 2]      # biases and norms: no weight decay
+    groups = [dict(params=decay, weight_decay=a.wd), dict(params=rest, weight_decay=0.0)]
+    if a.opt == "adamw":
+        return torch.optim.AdamW(groups, lr=a.lr, betas=(0.9, 0.95))
+    return GaussW(groups, lr=a.lr, betas=(0.9, 0.95), tau=a.tau, mode=a.mode, normalize=a.normalize,
+                  per_row=a.per_row, floor=a.floor)
+
+
+def weight_stats(model):
+    """Excess kurtosis and max |z| over Linear/Conv weights (mean across tensors)."""
+    ks, zs = [], []
+    for m in model.modules():
+        if isinstance(m, (nn.Linear, nn.Conv2d)):
+            w = m.weight.detach().float().flatten()
+            z = (w - w.mean()) / w.std()
+            ks.append((z ** 4).mean().item() - 3); zs.append(z.abs().max().item())
+    return {"kurtosis_mean": sum(ks) / len(ks), "kurtosis_max": max(ks), "max_abs_z": max(zs)}
+
+
+@torch.no_grad()
+def quantize_(model, bits=4):
+    """Round-to-nearest symmetric per-output-channel quantization of every Linear weight, in place."""
+    q = 2 ** (bits - 1) - 1
+    for m in model.modules():
+        if isinstance(m, nn.Linear):
+            s = m.weight.abs().amax(1, keepdim=True).clamp_min(1e-8) / q
+            m.weight.copy_((m.weight / s).round().clamp(-q - 1, q) * s)
+
+
+def lr_at(i, a):
+    w = max(1, a.steps // 20)                                             # linear warmup, cosine decay
+    return a.lr * (i + 1) / w if i < w else a.lr * 0.5 * (1 + math.cos(math.pi * (i - w) / (a.steps - w)))
+
+
+# ---------------------------------------------------------------- tasks
+def run_gpt(a):
+    path = "shakespeare.txt"
+    if not os.path.exists(path):
+        urllib.request.urlretrieve("https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt", path)
+    text = open(path).read(); chars = sorted(set(text)); ix = {c: i for i, c in enumerate(chars)}
+    data = torch.tensor([ix[c] for c in text]); n = int(0.9 * len(data))
+    tr, va, T = data[:n].to(DEV), data[n:].to(DEV), 256
+    batch = lambda d: (lambda i: (torch.stack([d[j:j + T] for j in i]), torch.stack([d[j + 1:j + T + 1] for j in i])))(
+        torch.randint(len(d) - T - 1, (a.batch,)))
+    model = GPT(len(chars)).to(DEV); opt = make_opt(model, a)
+
+    @torch.no_grad()
+    def val_loss():
+        model.eval(); g = torch.Generator(device="cpu").manual_seed(123); L = []
+        for _ in range(50):
+            i = torch.randint(len(va) - T - 1, (a.batch,), generator=g)
+            x, y = torch.stack([va[j:j + T] for j in i]), torch.stack([va[j + 1:j + T + 1] for j in i])
+            L.append(F.cross_entropy(model(x).flatten(0, 1), y.flatten()).item())
+        model.train(); return sum(L) / len(L)
+
+    curve = []
+    for it in range(a.steps):
+        for g in opt.param_groups: g["lr"] = lr_at(it, a)
+        x, y = batch(tr)
+        loss = F.cross_entropy(model(x).flatten(0, 1), y.flatten())
+        opt.zero_grad(set_to_none=True); loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
+        if (it + 1) % (a.steps // 10) == 0:
+            curve.append((it + 1, val_loss())); print(f"  step {it + 1} val {curve[-1][1]:.4f}", flush=True)
+    res = {"val_loss": curve[-1][1], "curve": curve, **weight_stats(model)}
+    quantize_(model, 4); res["val_loss_w4"] = val_loss()
+    return res
+
+
+def run_cifar(a):
+    from torchvision import datasets
+    get = lambda tr: datasets.CIFAR10("data", train=tr, download=True)
+    tr, te = get(True), get(False)
+    prep = lambda d: torch.tensor(d.data).float().div(255).permute(0, 3, 1, 2)
+    xtr, xte = prep(tr), prep(te); mu, sd = xtr.mean((0, 2, 3), keepdim=True), xtr.std((0, 2, 3), keepdim=True)
+    xtr, xte = ((x - mu) / sd).to(DEV), ((xte - mu) / sd).to(DEV)
+    ytr, yte = torch.tensor(tr.targets, device=DEV), torch.tensor(te.targets, device=DEV)
+    model = cnn().to(DEV); opt = make_opt(model, a)
+    per_epoch = math.ceil(len(xtr) / a.batch); a.steps = a.epochs * per_epoch; it = 0; curve = []
+
+    @torch.no_grad()
+    def acc():
+        model.eval(); c = sum((model(xte[i:i + 1000]).argmax(1) == yte[i:i + 1000]).sum().item() for i in range(0, len(xte), 1000))
+        model.train(); return 100 * c / len(xte)
+
+    for ep in range(a.epochs):
+        for idx in torch.randperm(len(xtr), device=DEV).split(a.batch):
+            for g in opt.param_groups: g["lr"] = lr_at(it, a)
+            x = xtr[idx]                                                  # random flip + crop
+            x = torch.where(torch.rand(len(x), 1, 1, 1, device=DEV) < 0.5, x.flip(3), x)
+            x = F.pad(x, (4, 4, 4, 4), mode="reflect"); dx, dy = torch.randint(9, (2,)).tolist()
+            x = x[:, :, dy:dy + 32, dx:dx + 32]
+            loss = F.cross_entropy(model(x), ytr[idx])
+            opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); it += 1
+        curve.append((ep + 1, acc())); print(f"  epoch {ep + 1} acc {curve[-1][1]:.2f}", flush=True)
+    return {"test_acc": curve[-1][1], "curve": curve, **weight_stats(model)}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", choices=["gpt", "cifar"], required=True)
+    ap.add_argument("--opt", choices=["adamw", "gaussw"], required=True)
+    ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
+    ap.add_argument("--tau", type=float, default=2.0); ap.add_argument("--mode", default="outward")
+    ap.add_argument("--floor", type=float, default=0.0); ap.add_argument("--normalize", action="store_true")
+    ap.add_argument("--per_row", action="store_true")
+    ap.add_argument("--steps", type=int, default=3000); ap.add_argument("--epochs", type=int, default=15)
+    ap.add_argument("--batch", type=int, default=64); ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args(); torch.manual_seed(a.seed); t0 = time.time()
+    res = run_gpt(a) if a.task == "gpt" else run_cifar(a)
+    res.update(config=vars(a), seconds=time.time() - t0)
+    json.dump(res, open(a.out, "w"), indent=1); print(json.dumps({k: v for k, v in res.items() if k not in ("curve", "config")}))

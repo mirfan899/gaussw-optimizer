@@ -10,3 +10,5 @@ AdamW tuned on the same learning-rate grid; take numbers only from result JSONs;
   Best lr is the top of the grid for both: try higher lr before claiming.
 - SST-2: GaussW 91.0 vs AdamW 90.5, within seed noise (~0.6); the 1.54x "speed-up" is noise.
 - GaussW consistently lowers max |z| of weights (CIFAR 3.5 vs 7.6).
+- Paper: `paper/main.tex` (ICLR style, 5 pages). Numbers come from `paper/make_results.py` (reads results/bench*);
+  rerun it after adding results. Next experiments for the paper: wider CIFAR lr grid, a larger LM that does not overfit.

@@ -80,11 +80,13 @@ class GaussW(torch.optim.Optimizer):
     """Standalone GaussW: momentum + per-tensor normalisation + Gaussian z-score step sizes (one state buffer)."""
 
     def __init__(self, params, lr=1e-3, beta=0.9, eps=1e-8, weight_decay=0.01,
-                 tau=2.0, floor=0.0, mode="outward", normalize=False, per_row=False):
-        if lr <= 0 or tau <= 0 or not 0 <= floor <= 1 or not 0 <= beta < 1:
-            raise ValueError("need lr > 0, tau > 0, 0 <= floor <= 1, 0 <= beta < 1")
+                 tau=2.0, floor=0.0, mode="outward", normalize=False, per_row=False, norm="tensor"):
+        """norm="tensor": unit RMS step per tensor. norm="row": unit RMS per row (output neuron / embedding row),
+        so sparse gradients (embedding tables, where few rows are active) do not get inflated steps."""
+        if lr <= 0 or tau <= 0 or not 0 <= floor <= 1 or not 0 <= beta < 1 or norm not in ("tensor", "row"):
+            raise ValueError("need lr > 0, tau > 0, 0 <= floor <= 1, 0 <= beta < 1, norm in {tensor, row}")
         super().__init__(params, dict(lr=lr, beta=beta, eps=eps, weight_decay=weight_decay, tau=tau,
-                                      floor=floor, mode=mode, normalize=normalize, per_row=per_row))
+                                      floor=floor, mode=mode, normalize=normalize, per_row=per_row, norm=norm))
 
     @torch.no_grad()
     def step(self, closure=None):
@@ -102,7 +104,10 @@ class GaussW(torch.optim.Optimizer):
                 st["step"] += 1
                 st["m"].lerp_(p.grad, 1 - g["beta"])
                 d = st["m"] / (1 - g["beta"] ** st["step"])
-                d = d / (d.pow(2).mean().sqrt() + g["eps"])          # unit RMS per tensor
+                if g["norm"] == "row" and d.dim() > 1:              # unit RMS per row
+                    d = d / (d.pow(2).mean(dim=tuple(range(1, d.dim())), keepdim=True).sqrt() + g["eps"])
+                else:                                                # unit RMS per tensor
+                    d = d / (d.pow(2).mean().sqrt() + g["eps"])
                 d.mul_(gaussian_scale(p, -d, g["tau"], g["floor"], g["mode"], g["normalize"], g["per_row"]))
                 p.mul_(1 - g["lr"] * g["weight_decay"])
                 p.add_(d, alpha=-g["lr"])

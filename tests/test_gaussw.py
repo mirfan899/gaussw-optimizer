@@ -86,3 +86,11 @@ def test_gaussw_converges():
         for gr in opt.param_groups: gr["lr"] = 0.05 * (1 - i / 1500)
         opt.zero_grad(); (p ** 2).sum().backward(); opt.step()
     assert p.abs().max() < 0.1
+
+
+def test_row_norm_ignores_inactive_rows():
+    """Embedding-like tensor: one active row. Per-tensor norm inflates its step; per-row norm keeps it at lr."""
+    for norm, expect in (("row", 1.0), ("tensor", 10 ** 0.5)):
+        p = torch.nn.Parameter(torch.zeros(10, 4)); opt = GaussW([p], lr=1.0, weight_decay=0.0, tau=math.inf, norm=norm)
+        p.grad = torch.zeros(10, 4); p.grad[3] = 1e-3; opt.step()
+        assert abs(p[3].abs().mean().item() - expect) < 1e-3 and p[torch.arange(10) != 3].abs().max() == 0

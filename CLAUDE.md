@@ -12,3 +12,10 @@ AdamW tuned on the same learning-rate grid; take numbers only from result JSONs;
 - GaussW consistently lowers max |z| of weights (CIFAR 3.5 vs 7.6).
 - Paper: `paper/main.tex` (ICLR style, 5 pages). Numbers come from `paper/make_results.py` (reads results/bench*);
   rerun it after adding results. Next experiments for the paper: wider CIFAR lr grid, a larger LM that does not overfit.
+
+## Direction (2026-11-18, user): GaussW is a NEW standalone optimizer, not an AdamW add-on
+- `GaussW` = momentum (one buffer) + per-tensor unit-RMS normalisation + Gaussian z-score step size (outward).
+  `GaussAdamW` = old AdamW-based version, ablation only. results/bench1-2 "gaussw" runs are GaussAdamW.
+- bench3 (Kaggle mirfancof/gaussw-bench3, /root/irfan/kaggle-gaussw3, account via /root/irfan/kaggle2.sh): GaussW tau 1/2/inf
+  vs AdamW (reused from bench1-2, same code) and SGD-momentum on GPT, CIFAR-10 (lr grid to 3e-2), SST-2.
+  When done: copy JSONs to results/bench3, extend paper/make_results.py, rewrite paper around the standalone optimizer.

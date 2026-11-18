@@ -1,4 +1,13 @@
-"""GaussW: AdamW whose per-weight step is scaled by a Gaussian of the weight's z-score within its tensor.
+"""GaussW: an optimizer whose per-weight step size comes from where the weight sits in its tensor's distribution.
+
+GaussW (the optimizer proposed here) keeps ONE state, a momentum buffer m (half of Adam's memory). Each step:
+    m <- beta m + (1 - beta) g                      (bias-corrected)
+    d  = m / rms_tensor(m)                          per-tensor normalised direction: no per-coordinate gradient statistics
+    w <- w (1 - lr wd) - lr * s(z) * d              s(z): Gaussian of the weight's z-score within its tensor
+Adam adapts each coordinate's step to its gradient history; GaussW adapts it to the weight's value.
+tau=inf gives per-tensor-normalised momentum SGD (the ablation without the Gaussian).
+
+GaussAdamW (kept as an ablation): the same Gaussian multiplier on top of an AdamW step.
 
 For each parameter tensor (weights and biases separately) we fit N(mu, sigma^2) to its current values,
 z = (w - mu) / sigma, and multiply the Adam step of every coordinate by
@@ -34,7 +43,7 @@ def gaussian_scale(w, step, tau, floor=0.0, mode="outward", normalize=False, per
     return s.reshape_as(w)
 
 
-class GaussW(torch.optim.Optimizer):
+class GaussAdamW(torch.optim.Optimizer):
     def __init__(self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.01,
                  tau=2.0, floor=0.0, mode="outward", normalize=False, per_row=False):
         if lr <= 0 or tau <= 0 or not 0 <= floor <= 1:
@@ -64,4 +73,37 @@ class GaussW(torch.optim.Optimizer):
                 upd.mul_(gaussian_scale(p, -upd, g["tau"], g["floor"], g["mode"], g["normalize"], g["per_row"]))
                 p.mul_(1 - g["lr"] * g["weight_decay"])
                 p.add_(upd, alpha=-g["lr"])
+        return loss
+
+
+class GaussW(torch.optim.Optimizer):
+    """Standalone GaussW: momentum + per-tensor normalisation + Gaussian z-score step sizes (one state buffer)."""
+
+    def __init__(self, params, lr=1e-3, beta=0.9, eps=1e-8, weight_decay=0.01,
+                 tau=2.0, floor=0.0, mode="outward", normalize=False, per_row=False):
+        if lr <= 0 or tau <= 0 or not 0 <= floor <= 1 or not 0 <= beta < 1:
+            raise ValueError("need lr > 0, tau > 0, 0 <= floor <= 1, 0 <= beta < 1")
+        super().__init__(params, dict(lr=lr, beta=beta, eps=eps, weight_decay=weight_decay, tau=tau,
+                                      floor=floor, mode=mode, normalize=normalize, per_row=per_row))
+
+    @torch.no_grad()
+    def step(self, closure=None):
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
+        for g in self.param_groups:
+            for p in g["params"]:
+                if p.grad is None:
+                    continue
+                st = self.state[p]
+                if not st:
+                    st["step"], st["m"] = 0, torch.zeros_like(p)
+                st["step"] += 1
+                st["m"].lerp_(p.grad, 1 - g["beta"])
+                d = st["m"] / (1 - g["beta"] ** st["step"])
+                d = d / (d.pow(2).mean().sqrt() + g["eps"])          # unit RMS per tensor
+                d.mul_(gaussian_scale(p, -d, g["tau"], g["floor"], g["mode"], g["normalize"], g["per_row"]))
+                p.mul_(1 - g["lr"] * g["weight_decay"])
+                p.add_(d, alpha=-g["lr"])
         return loss

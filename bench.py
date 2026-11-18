@@ -1,4 +1,6 @@
-"""Benchmarks GaussW against AdamW. Writes one JSON per run with a dense learning curve, so the number of steps
+"""Benchmarks GaussW against AdamW and SGD with momentum (GaussAdamW = ablation).
+Note: results/bench1-2 were run when --opt gaussw meant what is now gaussadamw.
+ Writes one JSON per run with a dense learning curve, so the number of steps
 needed to reach a target can be read off afterwards (the main question: does GaussW train in fewer steps?).
 
   gpt:   character-level GPT on tiny-shakespeare, from scratch (val loss; also 4-bit quantized val loss, kurtosis).
@@ -9,7 +11,7 @@ needed to reach a target can be read off afterwards (the main question: does Gau
 """
 import argparse, json, math, os, time, urllib.request
 import torch, torch.nn as nn, torch.nn.functional as F
-from gaussw import GaussW
+from gaussw import GaussW, GaussAdamW
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -56,8 +58,12 @@ def make_opt(model, a):
     groups = [dict(params=decay, weight_decay=a.wd), dict(params=rest, weight_decay=0.0)]
     if a.opt == "adamw":
         return torch.optim.AdamW(groups, lr=a.lr, betas=(0.9, a.beta2))
-    return GaussW(groups, lr=a.lr, betas=(0.9, a.beta2), tau=a.tau, mode=a.mode, normalize=a.normalize,
-                  per_row=a.per_row, floor=a.floor)
+    if a.opt == "sgd":
+        return torch.optim.SGD(groups, lr=a.lr, momentum=0.9)
+    gauss = dict(tau=a.tau, mode=a.mode, normalize=a.normalize, per_row=a.per_row, floor=a.floor)
+    if a.opt == "gaussadamw":                                             # ablation: Gaussian multiplier on AdamW
+        return GaussAdamW(groups, lr=a.lr, betas=(0.9, a.beta2), **gauss)
+    return GaussW(groups, lr=a.lr, beta=0.9, **gauss)                      # the proposed optimizer
 
 
 def weight_stats(model):
@@ -185,7 +191,7 @@ def run_sst2(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", choices=["gpt", "cifar", "sst2"], required=True)
-    ap.add_argument("--opt", choices=["adamw", "gaussw"], required=True)
+    ap.add_argument("--opt", choices=["adamw", "sgd", "gaussw", "gaussadamw"], required=True)
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
     ap.add_argument("--tau", type=float, default=2.0); ap.add_argument("--mode", default="outward")
     ap.add_argument("--floor", type=float, default=0.0); ap.add_argument("--normalize", action="store_true")

@@ -1,3 +1,3 @@
-from .optimizer import GaussW, gaussian_scale
+from .optimizer import GaussW, GaussAdamW, gaussian_scale
 
-__all__ = ["GaussW", "gaussian_scale"]
+__all__ = ["GaussW", "GaussAdamW", "gaussian_scale"]

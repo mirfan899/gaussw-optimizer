@@ -1,6 +1,6 @@
 import math
 import torch
-from gaussw import GaussW, gaussian_scale
+from gaussw import GaussW, GaussAdamW, gaussian_scale
 
 
 def _train(opt_fn, steps=30):
@@ -12,9 +12,9 @@ def _train(opt_fn, steps=30):
     return [p.detach().clone() for p in m.parameters()]
 
 
-def test_tau_inf_is_adamw():
+def test_gaussadamw_tau_inf_is_adamw():
     a = _train(lambda p: torch.optim.AdamW(p, lr=1e-2, weight_decay=0.01))
-    b = _train(lambda p: GaussW(p, lr=1e-2, weight_decay=0.01, tau=math.inf))
+    b = _train(lambda p: GaussAdamW(p, lr=1e-2, weight_decay=0.01, tau=math.inf))
     assert all(torch.allclose(u, v, atol=1e-6) for u, v in zip(a, b))
 
 
@@ -44,9 +44,45 @@ def test_normalize_keeps_mean_one():
     assert torch.allclose(s.mean(1), torch.ones(4), atol=1e-5)
 
 
-def test_converges():
+def test_gaussadamw_converges():
     p = torch.nn.Parameter(torch.randn(100) * 3)
-    opt = GaussW([p], lr=0.02, weight_decay=0.0, tau=1.0, mode="outward")
+    opt = GaussAdamW([p], lr=0.02, weight_decay=0.0, tau=1.0, mode="outward")
     for _ in range(1500):
+        opt.zero_grad(); (p ** 2).sum().backward(); opt.step()
+    assert p.abs().max() < 0.1
+
+
+class _NormMomentum(torch.optim.Optimizer):
+    """Reference for GaussW at tau=inf: bias-corrected momentum, unit RMS per tensor, decoupled decay."""
+    def __init__(self, params, lr, beta=0.9, wd=0.01):
+        super().__init__(params, dict(lr=lr, beta=beta, wd=wd))
+
+    @torch.no_grad()
+    def step(self):
+        for g in self.param_groups:
+            for p in g["params"]:
+                st = self.state[p]; st.setdefault("m", torch.zeros_like(p)); st["t"] = st.get("t", 0) + 1
+                st["m"] = g["beta"] * st["m"] + (1 - g["beta"]) * p.grad
+                d = st["m"] / (1 - g["beta"] ** st["t"]); d = d / (d.pow(2).mean().sqrt() + 1e-8)
+                p.mul_(1 - g["lr"] * g["wd"]).sub_(g["lr"] * d)
+
+
+def test_gaussw_tau_inf_is_normalised_momentum():
+    a = _train(lambda p: _NormMomentum(p, lr=1e-2))
+    b = _train(lambda p: GaussW(p, lr=1e-2, weight_decay=0.01, tau=math.inf))
+    assert all(torch.allclose(u, v, atol=1e-6) for u, v in zip(a, b))
+
+
+def test_gaussw_keeps_one_state_buffer():
+    p = torch.nn.Parameter(torch.randn(10)); opt = GaussW([p], lr=1e-2)
+    (p ** 2).sum().backward(); opt.step()
+    assert [k for k, v in opt.state[p].items() if torch.is_tensor(v)] == ["m"]
+
+
+def test_gaussw_converges():
+    p = torch.nn.Parameter(torch.randn(100) * 3)
+    opt = GaussW([p], lr=0.05, weight_decay=0.0, tau=1.0, mode="outward")
+    for i in range(1500):
+        for gr in opt.param_groups: gr["lr"] = 0.05 * (1 - i / 1500)
         opt.zero_grad(); (p ** 2).sum().backward(); opt.step()
     assert p.abs().max() < 0.1

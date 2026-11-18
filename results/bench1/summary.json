@@ -1,0 +1,37 @@
+{
+ "gpt": {
+  "target": 1.52177458524704,
+  "settings": {
+   "adamw": {
+    "lr": "8e-3",
+    "steps": 1050,
+    "final": 2.6976066279411315,
+    "speedup": 1.0
+   },
+   "gaussw_out_t1": {
+    "lr": "4e-3",
+    "steps": 1650,
+    "final": 1.4500893437862397,
+    "speedup": 0.64
+   },
+   "gaussw_both_t2": {
+    "lr": "2e-3",
+    "steps": 1200,
+    "final": 1.7177063858509065,
+    "speedup": 0.88
+   },
+   "gaussw_out_t2_norm": {
+    "lr": "4e-3",
+    "steps": 1050,
+    "final": 1.949860155582428,
+    "speedup": 1.0
+   },
+   "gaussw_out_t2": {
+    "lr": "8e-3",
+    "steps": 1050,
+    "final": 2.340457186698914,
+    "speedup": 1.0
+   }
+  }
+ }
+}

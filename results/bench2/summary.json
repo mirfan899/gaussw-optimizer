@@ -1,0 +1,54 @@
+{
+ "cifar": {
+  "target": 87.04499999999999,
+  "settings": {
+   "adamw": {
+    "lr": "1e-2",
+    "steps": 10,
+    "final": 87.04499999999999,
+    "speedup": 1.0
+   },
+   "gaussw_out_t2_norm": {
+    "lr": "1e-2",
+    "steps": 9,
+    "final": 87.845,
+    "speedup": 1.11
+   },
+   "gaussw_out_t2": {
+    "lr": "1e-2",
+    "steps": 10,
+    "final": 87.155,
+    "speedup": 1.0
+   },
+   "gaussw_out_t1": {
+    "lr": null,
+    "steps": null,
+    "final": 86.07,
+    "speedup": null
+   }
+  }
+ },
+ "sst2": {
+  "target": 90.53899082568807,
+  "settings": {
+   "gaussw_out_t2_norm": {
+    "lr": "5e-5",
+    "steps": 1365,
+    "final": 90.99770642201835,
+    "speedup": 1.54
+   },
+   "adamw": {
+    "lr": "5e-5",
+    "steps": 2100,
+    "final": 90.53899082568807,
+    "speedup": 1.0
+   },
+   "gaussw_out_t2": {
+    "lr": "5e-5",
+    "steps": 1365,
+    "final": 90.8256880733945,
+    "speedup": 1.54
+   }
+  }
+ }
+}

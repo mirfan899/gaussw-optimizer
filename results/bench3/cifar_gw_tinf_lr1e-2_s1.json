@@ -1,0 +1,66 @@
+{
+ "test_acc": 87.1,
+ "curve": [
+  [
+   1,
+   58.1
+  ],
+  [
+   2,
+   62.68
+  ],
+  [
+   3,
+   57.68
+  ],
+  [
+   4,
+   72.34
+  ],
+  [
+   5,
+   79.84
+  ],
+  [
+   6,
+   82.09
+  ],
+  [
+   7,
+   83.61
+  ],
+  [
+   8,
+   86.15
+  ],
+  [
+   9,
+   86.91
+  ],
+  [
+   10,
+   87.1
+  ]
+ ],
+ "kurtosis_mean": 5.1226420402526855,
+ "kurtosis_max": 16.433502197265625,
+ "max_abs_z": 14.838669776916504,
+ "config": {
+  "task": "cifar",
+  "opt": "gaussw",
+  "lr": 0.01,
+  "wd": 0.05,
+  "tau": Infinity,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": false,
+  "per_row": false,
+  "beta2": 0.999,
+  "steps": 1960,
+  "epochs": 10,
+  "batch": 256,
+  "seed": 1,
+  "out": "cifar_gw_tinf_lr1e-2_s1.json"
+ },
+ "seconds": 190.4726424217224
+}

@@ -1,12 +1,21 @@
-# GaussW: Gaussian z-score step sizes
+# GaussW: an optimizer with Gaussian z-score step sizes
 
-**Idea.** For every parameter tensor (weights and biases separately), fit a normal distribution N(μ, σ²) to its current
-values. Each weight's AdamW step is multiplied by a Gaussian of its z-score,
+**Full description with diagrams, the drawbacks of existing optimizers and what GaussW proposes:
+[docs/OPTIMIZER.md](docs/OPTIMIZER.md).**
 
-    z = (w − μ) / σ,      s(z) = floor + (1 − floor) · exp(−z² / 2τ²),      w ← w − lr · s(z) · adam_step
+**Idea.** GaussW is a standalone optimizer (not an add-on to Adam). It keeps one state buffer, momentum, and gives
+every weight its own step size from where the weight sits in its tensor's distribution:
 
-so typical weights move as in AdamW and outlying weights move less. `τ = ∞` recovers AdamW exactly; no state beyond
-Adam's two moments.
+    m ← β·m + (1 − β)·g,   d = m̂ / RMS(m̂)                    (per-tensor normalised momentum)
+    z = (w − μ) / σ,       s(z) = exp(−z² / 2τ²)               (μ, σ: mean and std of the weight's own tensor)
+    w ← w·(1 − lr·λ) − lr · s(z) · d                           (s applied only to steps away from μ)
+
+Typical weights take full steps; outliers cannot become more extreme but can always shrink back. Adam adapts each
+weight's step to its gradient history with a second buffer; GaussW adapts it to the weight's value, with half the
+optimizer memory. `τ = ∞` gives per-tensor-normalised momentum SGD (the ablation). The earlier AdamW-based version is
+kept as `GaussAdamW` for comparison.
+
+![Step multiplier](docs/figures/gaussian_scale.svg)
 
 **Variants.**
 - `mode="outward"` (default): damp only steps that push a weight further from μ. Outliers can always shrink back.
@@ -25,7 +34,7 @@ on SST-2).
 
 **Side benefit for LLMs.** Outlier weights and activations are what break low-bit quantization, and Adam's
 per-coordinate scaling is a known cause (Outlier-Safe Pre-Training, Park et al., ACL 2025, fixes it by switching to
-Muon). GaussW attacks weight outliers directly inside AdamW. Hypothesis: same loss as AdamW, lower weight kurtosis,
+Muon). GaussW attacks weight outliers directly in the update rule. Hypothesis: same loss as AdamW, lower weight kurtosis,
 smaller loss increase under 4-bit quantization.
 
 **Prior work checked (Nov 2026).** ZNorm (z-scores *gradients*, not weights), LARS/LAMB (per-layer trust ratio),

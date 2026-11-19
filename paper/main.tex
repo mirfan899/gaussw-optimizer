@@ -8,7 +8,11 @@
 \usepackage{amssymb}
 \usepackage{microtype}
 \usepackage[capitalise,noabbrev]{cleveref}
-\usepackage{pgfplots}\pgfplotsset{compat=1.17}
+\usepackage{pgfplots}\pgfplotsset{compat=1.17}\usepgfplotslibrary{groupplots}
+\pgfplotsset{gw/.style={grid=major, grid style={gray!20}, tick label style={font=\scriptsize}, label style={font=\small},
+  title style={font=\small}, legend style={font=\scriptsize, draw=none, fill=none}, every axis plot/.append style={thick}},
+  adam/.style={orange!80!black, mark=square}, row/.style={blue!70!black, mark=*}, ten/.style={cyan!60!black, mark=diamond*},
+  inf/.style={red!60!black, mark=triangle}, sgd/.style={gray, mark=o, dashed}}
 
 \title{GaussW: Per-Weight Step Sizes from the Weight Distribution,\\with Half the Memory of Adam}
 \author{Anonymous authors\\Paper under double-blind review}
@@ -74,6 +78,22 @@ row instead of one per weight. The step size of each weight comes from its posit
   w_i\leftarrow w_i(1-\eta\lambda)-\eta\,\tilde s_i\,d_i .
   \label{eq:step}
 \end{equation}
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[gw, width=0.5\linewidth, height=4.2cm, xlabel={weight z-score $z$}, ylabel={step multiplier $s(z)$},
+      domain=-5:5, samples=101, ymin=0, ymax=1.08, legend pos=outer north east]
+      \addplot[gray, dashed, mark=none] {1}; \addlegendentry{$\tau=\infty$ (no Gaussian)}
+      \addplot[orange!80!black, mark=none] {exp(-x^2/8)}; \addlegendentry{$\tau=2$}
+      \addplot[blue!70!black, mark=none] {exp(-x^2/2)}; \addlegendentry{$\tau=1$}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{The Gaussian step multiplier. Weights near their tensor's mean ($|z|\lesssim1$) take nearly full steps;
+  an outlier at $z=3$ keeps about 1\% of an outward step with $\tau=1$ and 32\% with $\tau=2$. Steps toward the mean
+  are never damped.}
+  \label{fig:scale}
+\end{figure}
+
 \paragraph{Outward-only damping.} Damping every step of an outlier (the condition in \cref{eq:update} dropped) has a
 failure mode: as the bulk of a tensor converges its standard deviation shrinks, the remaining large weights get ever
 larger z-scores and freeze. Damping only steps that move a weight away from the mean blocks growth but leaves the way
@@ -146,7 +166,8 @@ metric over \NSeeds{} seeds; $\tau$ is chosen from $\{1,2\}$.
 \end{figure}
 
 \subsection{Training from scratch}
-\Cref{tab:main,fig:gpt} show the main results. On the GPT, AdamW with its default weight decay reaches
+\Cref{tab:main,fig:gpt} show the main results, \cref{fig:lr} the sensitivity to the learning rate and
+\cref{fig:curves} (left) the CIFAR-10 learning curves. On the GPT, AdamW with its default weight decay reaches
 \GptPeakVal{} at step \GptPeakStep{} (learning rate \GptPeakLr{}) and then overfits, ending at \GptPeakEnd{}; tuning
 its weight decay to \GptAdamWd{} gives its best final loss, \GptAdam{} $\pm$ \GptAdamSd{}. GaussW with per-row
 normalisation and $\tau=\GptRowTau$ reaches \GptRow{} $\pm$ \GptRowSd{} with the default weight decay, and the
@@ -159,6 +180,28 @@ AdamW on the GPT (\GptGa{}), which supports the same conclusion with two buffers
 
 The best $\tau$ differs between tasks ($\tau=\GptRowTau$ on the GPT, $\tau=\CfRowTau$ on CIFAR-10), and for
 per-tensor GaussW, where both values were run on both tasks, the other value is clearly worse on each; $\tau$ is a hyperparameter that needs tuning, like the learning rate.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}
+  \begin{groupplot}[group style={group size=2 by 1, horizontal sep=18mm}, gw, width=0.42\linewidth, height=4.6cm,
+      xmode=log, xlabel={learning rate}]
+    \nextgroupplot[title={GPT}, ylabel={final val.\ loss $\downarrow$}, ymin=1.4, ymax=2.2,
+      legend columns=4, legend style={at={(1.15,1.18)}, anchor=south, /tikz/every even column/.append style={column sep=3mm}}]
+      \addplot[adam] coordinates {\SweepGptAdam}; \addlegendentry{AdamW (best wd)}
+      \addplot[ten] coordinates {\SweepGptTen}; \addlegendentry{GaussW per-tensor}
+      \addplot[row] coordinates {\SweepGptRow}; \addlegendentry{GaussW per-row}
+      \addplot[inf] coordinates {\SweepGptInf}; \addlegendentry{GaussW $\tau=\infty$}
+    \nextgroupplot[title={CIFAR-10}, ylabel={test accuracy (\%) $\uparrow$}, ymin=84, ymax=89]
+      \addplot[adam] coordinates {\SweepCfAdam}; \addplot[ten] coordinates {\SweepCfTen};
+      \addplot[row] coordinates {\SweepCfRow}; \addplot[inf] coordinates {\SweepCfInf};
+  \end{groupplot}
+  \end{tikzpicture}
+  \caption{Learning-rate sensitivity (mean of \NSeeds{} seeds; points off the axes are worse). GaussW is at least as
+  tolerant of the learning rate as AdamW on both tasks, while the same optimizer without the Gaussian is worse at every
+  learning rate. Per-row GaussW was run only near the per-tensor optimum.}
+  \label{fig:lr}
+\end{figure}
 
 \begin{table}[t]
   \centering
@@ -184,9 +227,32 @@ lighter-tailed than a Gaussian (negative excess kurtosis). On CIFAR-10 the large
 \CfAdamZ{}. Under 4-bit quantization the GPT trained with GaussW loses \QRowGap{} in loss, against \QAdamGap{} for
 AdamW.
 
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}
+  \begin{groupplot}[group style={group size=2 by 1, horizontal sep=18mm}, gw, width=0.42\linewidth, height=4.6cm]
+    \nextgroupplot[title={CIFAR-10, from scratch}, xlabel={epoch}, ylabel={test accuracy (\%)}, ymin=10, ymax=90,
+      legend pos=south east]
+      \addplot[adam] coordinates {\CfCurveAdam}; \addlegendentry{AdamW}
+      \addplot[sgd] coordinates {\CfCurveSgd}; \addlegendentry{SGD + momentum}
+      \addplot[inf] coordinates {\CfCurveInf}; \addlegendentry{GaussW $\tau=\infty$}
+      \addplot[row] coordinates {\CfCurveRow}; \addlegendentry{GaussW per-row}
+    \nextgroupplot[title={SST-2, fine-tuning}, xlabel={step}, ylabel={validation accuracy (\%)}, ymin=10, ymax=95,
+      legend pos=south east, /pgf/number format/1000 sep={,}]
+      \addplot[adam, mark=none] coordinates {\SstCurveAdam}; \addlegendentry{AdamW, lr \SstAdamLr}
+      \addplot[row, mark=none] coordinates {\SstCurveRow}; \addlegendentry{GaussW, lr \SstRowLr}
+      \addplot[row, mark=none, dashed] coordinates {\SstCurveRowDiv}; \addlegendentry{GaussW, lr \SstAdamLr}
+  \end{groupplot}
+  \end{tikzpicture}
+  \caption{Left: CIFAR-10 test accuracy per epoch at each optimizer's best setting. Right: SST-2 fine-tuning of
+  DistilBERT. At AdamW's learning rate GaussW first learns, then collapses to chance (dashed); at a smaller learning
+  rate it tracks AdamW. Means of \NSeeds{} seeds.}
+  \label{fig:curves}
+\end{figure}
+
 \subsection{Fine-tuning}
 \label{sec:finetune}
-Fine-tuning is where GaussW falls short. With per-tensor normalisation it reaches only \SstTen\% on SST-2; per-row
+Fine-tuning is where GaussW falls short (\cref{fig:curves}, right). With per-tensor normalisation it reaches only \SstTen\% on SST-2; per-row
 normalisation raises this to \SstRow\% (against \SstAdam\% for AdamW), because only a few rows of the embedding table
 receive gradients in each batch, and normalising over the whole table inflates their steps. Even per-row, GaussW is
 stable only at learning rates below AdamW's best; at \SstDivLr{} it diverges to chance accuracy. Without the Gaussian

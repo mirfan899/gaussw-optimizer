@@ -92,6 +92,29 @@ def main():
     plots.append("\\def\\CurvePeak{" + " ".join(f"({s},{v:.3f})" for s, v in pk) + "}")
     out += [tex("GptPeakLr", f"{s_pk[0]:g}"), tex("GptPeakVal", f"{min(v for _, v in pk):.3f}"),
             tex("GptPeakStep", min(pk, key=lambda p: p[1])[0]), tex("GptPeakEnd", f"{pk[-1][1]:.2f}")]
+    # ---- figure data
+    def mcurve(runs):
+        return " ".join(f"({runs[0]['curve'][i][0]},{mean([r['curve'][i][1] for r in runs]):.3f})" for i in range(len(runs[0]["curve"])))
+    def lr_sweep(task, v):
+        """best mean final metric at each learning rate (over the variant's other settings)"""
+        key, better, _ = METRIC[task]; by = defaultdict(list)
+        for st_, rs in data[task].get(v, {}).items():
+            m_ = mean([r[key] for r in rs]); by[st_[0]].append(m_ if m_ == m_ else None)
+        pts = sorted((lr, better([x for x in ms if x is not None])) for lr, ms in by.items() if any(x is not None for x in ms))
+        return " ".join(f"({lr:g},{m_:.3f})" for lr, m_ in pts)
+    for task, T in (("gpt", "Gpt"), ("cifar", "Cf")):
+        for v, V in (("adamw", "Adam"), ("gw_tensor", "Ten"), ("gw_row", "Row"), ("noGauss", "Inf")):
+            plots.append(f"\\def\\Sweep{T}{V}{{{lr_sweep(task, v)}}}")
+    for v, V in (("adamw", "Adam"), ("gw_row", "Row"), ("noGauss", "Inf"), ("sgd", "Sgd")):   # CIFAR accuracy per epoch
+        key, better, _ = METRIC["cifar"]; st_ = best_setting(data["cifar"][v], key, better)
+        plots.append(f"\\def\\CfCurve{V}{{{mcurve(data['cifar'][v][st_])}}}")
+    sst = data["sst2"]                                                   # fine-tuning: stable vs diverging lr
+    a_best = best_setting(sst["adamw"], "val_acc", max); r_best = best_setting(sst["gw_row"], "val_acc", max)
+    r_div = [s_ for s_ in sst["gw_row"] if s_[0] == a_best[0] and s_[1] == r_best[1]]
+    plots += [f"\\def\\SstCurveAdam{{{mcurve(sst['adamw'][a_best])}}}", f"\\def\\SstCurveRow{{{mcurve(sst['gw_row'][r_best])}}}",
+              f"\\def\\SstCurveRowDiv{{{mcurve(sst['gw_row'][r_div[0]]) if r_div else '(0,50)'}}}"]
+    out.append(tex("SstDivOneLr", sci(a_best[0])))
+
     rows = []
     for v, lab, state in ROWS:
         if v not in cells: continue

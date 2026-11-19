@@ -10,120 +10,118 @@
 \usepackage[capitalise,noabbrev]{cleveref}
 \usepackage{pgfplots}\pgfplotsset{compat=1.17}
 
-\title{GaussW: Damping Outlier Weights in AdamW\\with a Gaussian of Their Z-Score}
+\title{GaussW: Per-Weight Step Sizes from the Weight Distribution,\\with Half the Memory of Adam}
 \author{Anonymous authors\\Paper under double-blind review}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We study GaussW, a one-line change to AdamW: before each update, every weight's step is multiplied by a Gaussian of
-the weight's z-score within its own tensor, $s(z)=\exp(-z^2/2\tau^2)$, applied only when the step would move the
-weight further from the tensor mean. Typical weights move as under AdamW; outlying weights cannot grow further but
-can always shrink back. GaussW adds no optimizer state and recovers AdamW at $\tau=\infty$. We set out to test
-whether it trains in fewer steps, and compare it with AdamW tuned on the same learning-rate grid on a character-level
-GPT, a CIFAR-10 CNN and DistilBERT fine-tuning on SST-2, with \NSeeds{} seeds. GaussW is not a general accelerator:
-when AdamW is run with its usual weight decay it reaches its best GPT loss sooner than GaussW does. What GaussW does
-change is where training ends. On the GPT it reaches a validation loss of \GptGwBest{}, below the best of AdamW at
-any learning rate and any weight decay we tried (\GptAdamBest{}, with weight decay 1.0), and it does not overfit
-where AdamW does. On CIFAR-10 it ends at \CfGwBest\% against \CfAdamBest\%; on SST-2 the two are within seed noise.
-Its weights have smaller outliers (largest z-score \QGwZ{} against \QRefZ{} on the GPT, \CfGwZ{} against \CfAdamZ{} on CIFAR-10), and the GPT loses \QGwGap{} in loss under 4-bit
-quantization against \QRefGap{} for the best AdamW. The evidence is small-scale, and we report it as such.
+Adaptive optimizers give every weight its own step size by tracking a second moment of its gradient, which doubles the
+optimizer's memory and ignores the weight's own value. We propose GaussW, an optimizer that keeps only a momentum
+buffer and instead derives each weight's step size from where the weight sits in its tensor's distribution: the
+momentum is normalised to unit size per tensor or per row, and each coordinate's step is multiplied by a Gaussian of
+the weight's z-score, $\exp(-z^2/2\tau^2)$, applied only when the step would move the weight further from the tensor
+mean. Typical weights take full steps, outliers cannot grow but can always shrink back, and the optimizer state is
+half of Adam's. On a character-level GPT trained from scratch, GaussW reaches a validation loss of \GptRow{}, against
+\GptAdam{} for AdamW tuned over learning rate and weight decay; on CIFAR-10 it reaches \CfRow\% against \CfAdam\%. The
+same optimizer without the Gaussian is far worse (\GptInf{} and \CfInf\%), so the weight-dependent step size is what
+helps. GaussW's weights have smaller outliers and lose \QRowGap{} in loss under 4-bit quantization against \QAdamGap{}
+for AdamW. Fine-tuning a pretrained DistilBERT is the weak spot: GaussW matches AdamW only at a smaller learning rate
+and diverges at the learning rates AdamW prefers. All results are from small models with \NSeeds{} seeds.
 \end{abstract}
 
 \section{Introduction}
-Adaptive optimizers such as Adam and AdamW \citep{kingma2015adam,loshchilov2019decoupled} normalise each coordinate's
-step by a running estimate of its gradient scale. The step a weight receives therefore does not depend on how large
-the weight already is. Weights that drift far from the rest of their tensor are a known nuisance: they are what
-makes low-bit quantization hard \citep{dettmers2022llmint8,bondarenko2023quantizable}, and Adam's per-coordinate
-scaling has been identified as one of their causes \citep{park2025outlier}.
+Adam and AdamW~\citep{kingma2015adam,loshchilov2019decoupled} are the default optimizers for deep networks. Their
+per-weight step sizes come from a running estimate of each coordinate's squared gradient, which costs a second state
+buffer as large as the model, and the step a weight receives does not depend on the weight's value. Weights that drift
+far from the rest of their tensor are a known problem: they are what makes low-bit quantization
+hard~\citep{dettmers2022llmint8,bondarenko2023quantizable}, and Adam's per-coordinate scaling is one of their
+causes~\citep{park2025outlier}. Optimizers that drop the second moment, such as SGD with momentum or
+Lion~\citep{chen2023symbolic}, save the memory but give up per-weight adaptation altogether.
 
-We ask what happens if the optimizer itself refuses to make outliers more extreme. GaussW fits a normal
-distribution to each tensor's current values and scales every coordinate's AdamW step by a Gaussian of the
-coordinate's z-score. The original hypothesis was that this would make training faster: if outliers are what
-destabilise training at high learning rates, controlling them should allow larger steps and fewer of them. We test
-that hypothesis against a carefully tuned AdamW and find that it does not hold in general. GaussW does, however,
-behave as an effective regulariser, ending at a lower loss than AdamW with much stronger weight decay on a task that
-overfits, and its weights quantize better. \Cref{sec:method} defines the method, \cref{sec:related} relates it to
-existing work, \cref{sec:exp} reports the experiments and \cref{sec:limits} their limits.
+We propose to obtain per-weight step sizes from a quantity that is free to compute: the weight itself, relative to
+its neighbours. GaussW keeps one momentum buffer, normalises the momentum to unit size per tensor (or per row), and
+scales each coordinate's step by a Gaussian of the weight's z-score within its tensor, damping only steps that push a
+weight further from the mean. Its contributions are:
+\begin{itemize}
+  \item an optimizer with Adam's memory halved whose per-weight step sizes come from the weight distribution rather
+        than gradient statistics, reducing exactly to normalised momentum SGD when the Gaussian is switched off
+        (\cref{sec:method});
+  \item \emph{outward-only} damping, which prevents outliers from growing without freezing them, and a per-row
+        normalisation that keeps sparse gradients (embedding tables) from receiving inflated steps;
+  \item an evaluation against tuned AdamW and SGD with momentum, with the Gaussian removed as an ablation, on training
+        from scratch and fine-tuning (\cref{sec:exp}), including the setting where GaussW fails.
+\end{itemize}
 
 \section{Method}
 \label{sec:method}
-Let $\mathbf{w}$ be one parameter tensor (weights and biases are treated as separate tensors) and $\mathbf{u}$ its
-AdamW update direction, the bias-corrected first moment divided by the root of the second. GaussW computes, per
-tensor, $\mu=\operatorname{mean}(\mathbf{w})$, $\sigma=\operatorname{std}(\mathbf{w})$ and for every coordinate
+For each parameter tensor $W$ (each weight matrix and bias vector separately) with gradient $g_t$ at step $t$, GaussW
+keeps a momentum buffer and computes a normalised direction:
 \begin{equation}
-  z_i=\frac{w_i-\mu}{\sigma},\qquad s_i=\exp\!\Big(-\frac{z_i^2}{2\tau^2}\Big),\qquad
-  w_i \leftarrow w_i - \eta\,\lambda w_i - \eta\,\tilde s_i\,u_i ,
-  \label{eq:gaussw}
+  m_t=\beta m_{t-1}+(1-\beta)g_t,\qquad \hat m_t=\frac{m_t}{1-\beta^t},\qquad d_t=\frac{\hat m_t}{\mathrm{RMS}(\hat m_t)+\epsilon},
+  \label{eq:dir}
 \end{equation}
-with learning rate $\eta$ and decoupled weight decay $\lambda$. Two choices matter.
-
-\paragraph{Outward damping.} In the plain form, $\tilde s_i=s_i$ damps every step of an outlier. This has a failure
-mode: as the bulk of a tensor converges, $\sigma$ shrinks, the z-scores of the remaining large weights grow, and
-those weights freeze wherever they are. The \emph{outward} form damps only steps that move a weight further from the
-mean, $\tilde s_i=s_i$ if $-u_i\,(w_i-\mu)>0$ and $\tilde s_i=1$ otherwise, so an outlier can always shrink back.
-
-\paragraph{Normalisation.} Damping makes the average step smaller than AdamW's. With normalisation,
-$\tilde s$ is divided by its mean over the tensor, so the step budget taken from outliers is given to typical
-weights and the average step equals AdamW's.
-
-GaussW needs no state beyond Adam's two moments; the extra cost per step is a mean, a standard deviation and an
-elementwise exponential per tensor. At $\tau=\infty$ it is AdamW exactly, which our unit tests check against the
-PyTorch implementation.
+where the RMS is taken over the whole tensor (\emph{per-tensor}) or over each output row (\emph{per-row}). The
+normalisation makes the step size independent of the gradient's scale, as in Adam, but with one number per tensor or
+row instead of one per weight. The step size of each weight comes from its position in the tensor:
+\begin{equation}
+  z_i=\frac{w_i-\mathrm{mean}(W)}{\mathrm{std}(W)},\qquad
+  \tilde s_i=\begin{cases}\exp\!\big(-z_i^2/2\tau^2\big) & \text{if } -d_i\,(w_i-\mathrm{mean}(W))>0,\\ 1&\text{otherwise,}\end{cases}
+  \label{eq:update}
+\end{equation}
+\begin{equation}
+  w_i\leftarrow w_i(1-\eta\lambda)-\eta\,\tilde s_i\,d_i .
+  \label{eq:step}
+\end{equation}
+\paragraph{Outward-only damping.} Damping every step of an outlier (the condition in \cref{eq:update} dropped) has a
+failure mode: as the bulk of a tensor converges its standard deviation shrinks, the remaining large weights get ever
+larger z-scores and freeze. Damping only steps that move a weight away from the mean blocks growth but leaves the way
+back open.
+\paragraph{Properties.} The state is one buffer per parameter, against two for Adam. The extra work per step is a
+mean, a standard deviation and an RMS per tensor (or row) and an elementwise exponential. At $\tau=\infty$ GaussW is
+exactly normalised momentum SGD, which our unit tests verify, so the effect of the Gaussian can be measured directly.
+The step of a single coordinate is not bounded by $\eta$: a coordinate that dominates its row's momentum can move by
+up to $\sqrt{n}\,\eta$, a point we return to in \cref{sec:finetune}.
 
 \section{Related work}
-\label{sec:related}
-\textbf{Layer-wise step scaling.} LARS and LAMB \citep{you2017large,you2020large} scale each layer's step by the ratio
-of its weight norm to its update norm, and Adafactor \citep{shazeer2018adafactor} uses a step relative to the
-parameter's root-mean-square. These rescale whole tensors; GaussW rescales individual coordinates according to where
-they sit in their tensor's distribution. \textbf{Constraints on weight size.} Weight decay
-\citep{loshchilov2019decoupled} shrinks every weight in proportion to its size, and max-norm constraints
-\citep{srivastava2014dropout} cap the norm of each unit's weight vector. GaussW leaves weights where they are and
-only refuses to push outliers further. \textbf{Outliers and quantization.} Kurtosis regularisation
-\citep{shkolnik2020robust} adds a loss term that pushes weight distributions towards uniform; outlier-safe
-pre-training \citep{park2025outlier} replaces Adam with a different optimizer to avoid outlier features. GaussW acts
-inside AdamW, through the update rather than the loss.
+\textbf{Adaptive and memory-efficient optimizers.} Adam and AdamW use per-coordinate second moments; Adafactor
+\citep{shazeer2018adafactor} factorises them to save memory; Lion~\citep{chen2023symbolic} keeps one buffer and takes
+the sign of the momentum, so every coordinate moves by the same amount; Muon~\citep{jordan2024muon} orthogonalises the
+update of whole matrices. LARS and LAMB~\citep{you2017large,you2020large} scale each layer's step by a trust ratio.
+None of these uses the weight's position in its tensor to set its step. \textbf{Weight constraints.} Weight decay
+shrinks all weights in proportion to their size and max-norm constraints~\citep{srivastava2014dropout} cap each unit's
+norm; GaussW leaves weights where they are and only refuses to push outliers further. \textbf{Outliers and
+quantization.} Kurtosis regularisation~\citep{shkolnik2020robust} adds a loss term that flattens weight distributions,
+and outlier-safe pre-training~\citep{park2025outlier} replaces Adam to avoid outlier features; GaussW acts through the
+update rule itself.
 
 \section{Experiments}
 \label{sec:exp}
-\textbf{Tasks.} (i) A character-level GPT \citep{vaswani2017attention} with 4 layers, width 256 and 4 heads, trained
-from scratch on tiny-shakespeare \citep{karpathy2015charrnn} for 3{,}000 steps (batch 64, context 256,
-$\beta_2=0.95$), evaluated by validation loss every 150 steps. The model is large for the data and overfits under
-AdamW, which makes it a test of regularisation as much as speed. (ii) A 5-layer CNN with batch normalisation on
-CIFAR-10 \citep{krizhevsky2009learning} for 10 epochs with flips and crops (batch 256, weight decay 0.05).
-(iii) Fine-tuning DistilBERT \citep{sanh2019distilbert} on SST-2 \citep{socher2013recursive} for one epoch
-(batch 32), evaluated 20 times.
+\textbf{Tasks.} (i) A character-level GPT~\citep{vaswani2017attention} with 4 layers, width 256 and 4 heads, trained
+from scratch on tiny-shakespeare~\citep{karpathy2015charrnn} for 3{,}000 steps (batch 64, context 256); the model is
+large for the data, so the task rewards regularisation as well as optimisation. (ii) A 5-layer CNN with batch
+normalisation on CIFAR-10~\citep{krizhevsky2009learning}, 10 epochs with flips and crops. (iii) Fine-tuning
+DistilBERT~\citep{sanh2019distilbert} on SST-2~\citep{socher2013recursive} for one epoch.
 
-\textbf{Tuning.} All runs use linear warm-up and cosine decay. Each optimizer variant is tuned on the same grid of
-learning rates (four for the GPT, three for its extra weight-decay runs, \CfNLr{} for CIFAR-10 and SST-2), and we report the best learning rate by mean final
-metric over \NSeeds{} seeds. On the GPT, AdamW is additionally run with weight decay 0.3 and 1.0 (default 0.1), so
-that a gain from GaussW cannot simply be a gain from stronger regularisation.
-
-\textbf{Steps to target.} Our original question is speed, so for each task we fix a target, the best value the
-tuned AdamW reaches, and count the evaluation steps each method needs to reach it on its mean learning curve. On the
-GPT, where AdamW's loss rises again after its minimum, the target is the lowest loss AdamW reaches at any step, any
-learning rate and any weight decay.
+\textbf{Baselines and tuning.} All runs use linear warm-up and cosine decay. AdamW and every GaussW variant are tuned
+over the same learning-rate grids (on CIFAR-10 the grid was extended until both optima lay inside it), and AdamW's
+weight decay is also tuned on the GPT (0.1, 0.3, 1.0) so that a gain from GaussW cannot simply be stronger regularisation. SGD with
+momentum 0.9 is tuned over its own, larger learning rates. We report the best setting of each method by its mean final
+metric over \NSeeds{} seeds; $\tau$ is chosen from $\{1,2\}$.
 
 \begin{table}[t]
   \centering
-  \caption{Best learning rate per optimizer variant, final metric (mean $\pm$ std over \NSeeds{} seeds), training steps
-  (epochs for CIFAR-10) needed to reach the best value tuned AdamW reaches, speed-up relative
-  to that AdamW, and largest weight z-score at the end of training.}
+  \caption{Final metric of each optimizer at its best setting (mean $\pm$ std over \NSeeds{} seeds; best in bold).
+  ``State'' is the number of optimizer buffers per parameter. GPT: validation loss ($\downarrow$); CIFAR-10 and SST-2:
+  accuracy in \% ($\uparrow$).}
   \label{tab:main}
   \small
-  \begin{tabular}{lccccc}
+  \begin{tabular}{lcccc}
     \toprule
-    Optimizer & lr & final & to target & speed-up & max $|z|$ \\
+    Optimizer & State & GPT loss $\downarrow$ & CIFAR-10 $\uparrow$ & SST-2 $\uparrow$ \\
     \midrule
-    \multicolumn{6}{l}{\emph{Char-level GPT, validation loss $\downarrow$, target \GptTarget{}}} \\
-    \GptRows
-    \midrule
-    \multicolumn{6}{l}{\emph{CIFAR-10 CNN, test accuracy (\%) $\uparrow$, target \CfTarget{} (epochs)}} \\
-    \CfRows
-    \midrule
-    \multicolumn{6}{l}{\emph{DistilBERT on SST-2, validation accuracy (\%) $\uparrow$, target \SstTarget{}}} \\
-    \SstRows
+    \MainRows
     \bottomrule
   \end{tabular}
 \end{table}
@@ -131,80 +129,84 @@ learning rate and any weight decay.
 \begin{figure}[t]
   \centering
   \begin{tikzpicture}
-    \begin{axis}[width=0.62\linewidth, height=5cm, xlabel={training step}, ylabel={validation loss},
+    \begin{axis}[width=0.55\linewidth, height=5cm, xlabel={training step}, ylabel={validation loss},
       ymin=1.4, ymax=2.8, legend pos=outer north east, legend style={font=\scriptsize, draw=none},
-      tick label style={font=\scriptsize}, label style={font=\small}, grid=major, grid style={gray!20}]
+      tick label style={font=\scriptsize}, label style={font=\small}, grid=major, grid style={gray!20},
+      /pgf/number format/1000 sep={,}]
       \addplot[mark=o, gray, thick] coordinates {\CurvePeak}; \addlegendentry{AdamW, wd 0.1, lr \GptPeakLr}
-      \addplot[mark=square, orange!80!black, thick] coordinates {\CurveRef}; \addlegendentry{AdamW, wd 1.0, lr \GptAdamLr}
-      \addplot[mark=*, blue!70!black, thick] coordinates {\CurveGw}; \addlegendentry{GaussW outward, $\tau=1$, lr \GptGwLr}
+      \addplot[mark=square, orange!80!black, thick] coordinates {\CurveAdam}; \addlegendentry{AdamW, tuned (wd \GptAdamWd)}
+      \addplot[mark=triangle, red!60!black, thick] coordinates {\CurveInf}; \addlegendentry{GaussW, $\tau=\infty$}
+      \addplot[mark=*, blue!70!black, thick] coordinates {\CurveRow}; \addlegendentry{GaussW, per-row, $\tau=\GptRowTau$}
     \end{axis}
   \end{tikzpicture}
-  \caption{Validation loss of the character-level GPT (mean of \NSeeds{} seeds). AdamW with its default weight decay
-  reaches its lowest loss early and then overfits; strong weight decay stops the overfitting; GaussW ends lower than
-  both.}
+  \caption{Validation loss of the character-level GPT (mean of \NSeeds{} seeds) at each optimizer's best setting.
+  AdamW with its default weight decay overfits; tuned weight decay stops that; GaussW ends lower than both, and
+  without the Gaussian it is much worse.}
   \label{fig:gpt}
 \end{figure}
 
-\subsection{Speed: no general acceleration}
-With its default weight decay, AdamW reaches its lowest GPT loss, \GptPeakVal{}, at step \GptPeakStep{} (learning
-rate \GptPeakLr{}); the best GaussW variant needs \GptGwToPeak{} steps to reach the same loss. Measured against the
-lowest loss any AdamW reaches (\GptTarget{}, only with weight decay 1.0 and only at the last step), GaussW gets
-there at step \GptGwSteps{}, a \GptGwSpeed{}$\times$ speed-up, but that comparison rewards GaussW for reaching a
-lower loss rather than for being faster. On CIFAR-10 the best GaussW variant reaches AdamW's final accuracy one
-epoch early (\CfGwSpeed{}$\times$). On SST-2 the apparent \SstGwSpeed{}$\times$ speed-up compares against the
-final value of a single noisy curve and is smaller than the spread between seeds. We conclude that GaussW does not
-make training generally faster, which was the hypothesis it was designed to test.
+\subsection{Training from scratch}
+\Cref{tab:main,fig:gpt} show the main results. On the GPT, AdamW with its default weight decay reaches
+\GptPeakVal{} at step \GptPeakStep{} (learning rate \GptPeakLr{}) and then overfits, ending at \GptPeakEnd{}; tuning
+its weight decay to \GptAdamWd{} gives its best final loss, \GptAdam{} $\pm$ \GptAdamSd{}. GaussW with per-row
+normalisation and $\tau=\GptRowTau$ reaches \GptRow{} $\pm$ \GptRowSd{} with the default weight decay, and the
+per-tensor version \GptTen{}. Without the Gaussian, the same optimizer only reaches \GptInf{}, worse than SGD with
+momentum (\GptSgd{}). On CIFAR-10, per-row GaussW ($\tau=\CfRowTau$) reaches \CfRow\% $\pm$ \CfRowSd{} against
+\CfAdam\% $\pm$ \CfAdamSd{} for AdamW, \CfSgd\% for SGD with momentum and \CfInf\% without the Gaussian. The
+Gaussian is therefore not a small correction to normalised momentum: it is what turns it into an optimizer competitive
+with AdamW. Placing the same multiplier on top of AdamW instead (``Gaussian multiplier on AdamW'') also improves on
+AdamW on the GPT (\GptGa{}), which supports the same conclusion with two buffers.
 
-\subsection{Final quality and the weight-decay control}
-\Cref{tab:main,fig:gpt} show where GaussW does differ. On the GPT, AdamW with weight decay 0.1 overfits at every
-learning rate except the smallest, where it levels off without overfitting; at learning rate \GptPeakLr{} its loss climbs from \GptPeakVal{} to \GptPeakEnd{} by the
-end of training. Raising weight decay to 1.0 removes the overfitting and gives AdamW's best final loss,
-\GptAdamBest{} $\pm$ \GptAdamBestSd{}. GaussW with outward damping and $\tau=1$ ends at \GptGwBest{} $\pm$
-\GptGwBestSd{} with the default weight decay, and its loss is still falling at the last step. The gap of about
-0.05 is more than ten times the seed spread, so GaussW is not merely reproducing what stronger weight decay does.
-The plain variant that damps every step of an outlier is the worst setting on the GPT, as the freezing argument in
-\cref{sec:method} predicts. On CIFAR-10, the normalised outward variant ends at \CfGwBest\% $\pm$ \CfGwBestSd{}
-against \CfAdamBest\% $\pm$ \CfAdamBestSd{} for AdamW; on SST-2 the difference (\SstGwBest\% against
-\SstAdamBest\%) is within noise.
+The best $\tau$ differs between tasks ($\tau=\GptRowTau$ on the GPT, $\tau=\CfRowTau$ on CIFAR-10), and for
+per-tensor GaussW, where both values were run on both tasks, the other value is clearly worse on each; $\tau$ is a hyperparameter that needs tuning, like the learning rate.
 
-\subsection{Outliers and quantization}
 \begin{table}[t]
   \centering
-  \caption{GPT weights at the end of training: mean excess kurtosis over weight matrices, largest z-score, and
-  validation loss before and after round-to-nearest 4-bit per-channel quantization (mean of \NSeeds{} seeds).}
+  \caption{GPT weights at the end of training (mean of \NSeeds{} seeds): mean excess kurtosis over weight matrices,
+  largest weight z-score, and the increase in validation loss under round-to-nearest 4-bit per-channel quantization.}
   \label{tab:quant}
   \small
-  \begin{tabular}{lccccc}
+  \begin{tabular}{lccc}
     \toprule
-    Optimizer & kurtosis & max $|z|$ & loss & 4-bit loss & gap \\
+    Optimizer & kurtosis & max $|z|$ & 4-bit loss increase \\
     \midrule
-    AdamW, wd 0.1, lr \QBaseLr & \QBaseKurt & \QBaseZ & \QBaseLoss & \QBaseWf & \QBaseGap \\
-    AdamW, wd 1.0, lr \QRefLr & \QRefKurt & \QRefZ & \QRefLoss & \QRefWf & \QRefGap \\
-    GaussW outward, $\tau=1$, lr \QGwLr & \QGwKurt & \QGwZ & \QGwLoss & \QGwWf & \QGwGap \\
+    AdamW, tuned & \QAdamKurt & \GptAdamZ & \QAdamGap \\
+    GaussW, $\tau=\infty$ & \QInfKurt & \GptInfZ & \QInfGap \\
+    GaussW, per-row & \QRowKurt & \GptRowZ & \QRowGap \\
     \bottomrule
   \end{tabular}
 \end{table}
-GaussW does what it is built to do to the weights (\cref{tab:quant}): the largest z-score falls from \QRefZ{} for the
-best AdamW to \QGwZ{}, and the mean excess kurtosis from \QRefKurt{} to \QGwKurt{}, i.e.\ lighter tails than a
-Gaussian. On CIFAR-10 the largest z-score falls from \CfAdamZ{} to \CfGwZ{}. Under 4-bit quantization the GPT trained
-with GaussW loses \QGwGap{} in validation loss, against \QRefGap{} for the best AdamW and \QBaseGap{} for AdamW with
-default weight decay.
+
+\subsection{Weight outliers and quantization}
+GaussW does what it is designed to do to the weights (\cref{tab:quant}). Its largest weight z-score on the GPT is
+\GptRowZ{} against \GptAdamZ{} for AdamW and \GptInfZ{} without the Gaussian, and its weight distributions are
+lighter-tailed than a Gaussian (negative excess kurtosis). On CIFAR-10 the largest z-score is \CfRowZ{} against
+\CfAdamZ{}. Under 4-bit quantization the GPT trained with GaussW loses \QRowGap{} in loss, against \QAdamGap{} for
+AdamW.
+
+\subsection{Fine-tuning}
+\label{sec:finetune}
+Fine-tuning is where GaussW falls short. With per-tensor normalisation it reaches only \SstTen\% on SST-2; per-row
+normalisation raises this to \SstRow\% (against \SstAdam\% for AdamW), because only a few rows of the embedding table
+receive gradients in each batch, and normalising over the whole table inflates their steps. Even per-row, GaussW is
+stable only at learning rates below AdamW's best; at \SstDivLr{} it diverges to chance accuracy. Without the Gaussian
+the result is the same (\SstInf\%), so the Gaussian neither causes nor cures this. Our explanation is the unbounded
+per-coordinate step noted in \cref{sec:method}: fine-tuning gradients are concentrated on few coordinates, which then
+move by much more than $\eta$, whereas Adam bounds every coordinate's step by about $\eta$.
 
 \section{Limitations}
-\label{sec:limits}
-The models are small (a 3M-parameter GPT, a CNN and DistilBERT), the GPT task overfits heavily, and every number is
-a mean over only \NSeeds{} seeds. Hyperparameters, including $\tau$ and the variant, were selected on the same
-validation and test sets we report, as were AdamW's. On CIFAR-10 the best learning rate of both optimizers is the
-largest in the grid, so a wider grid could change the comparison. Whether the regularisation effect and the smaller
-quantization gap carry over to large language models trained on enough data not to overfit is the main open
-question, and the one that would make GaussW useful in practice.
+The models are small (a 3M-parameter GPT, a CNN and DistilBERT), the GPT task overfits, and each number is a mean
+over only \NSeeds{} seeds. Hyperparameters, including $\tau$, were selected on the reported validation and test sets,
+for every optimizer alike. On the GPT, AdamW's best learning rate is the smallest in its grid, and on SST-2 so is
+GaussW's, so slightly better settings may exist for both. GaussW has not yet been tested on large language models, where both its memory saving and
+its effect on quantization would matter most. Fine-tuning remains unreliable at the learning rates AdamW prefers.
 
 \section{Conclusion}
-GaussW scales each AdamW step by a Gaussian of the weight's z-score in its tensor, damping only steps that make
-outliers more extreme. It does not make training generally faster. It does end training at a lower loss than an AdamW
-tuned over learning rate and weight decay on an overfitting language-modelling task, gives a small gain on CIFAR-10,
-and produces lighter-tailed weights that lose less under 4-bit quantization, at no memory cost. Testing it on larger
-models is the next step.
+GaussW gives every weight its own step size from where the weight sits in its tensor's distribution, with a single
+momentum buffer. Trained from scratch, it beats AdamW tuned over learning rate and weight decay on a small GPT and on
+CIFAR-10 at half the optimizer memory, the Gaussian is what makes this work, and the resulting weights have smaller
+outliers and quantize better. Making fine-tuning as robust as with AdamW and testing at the scale of large language
+models are the next steps.
 
 \bibliography{references}
 \bibliographystyle{iclr2026_conference}

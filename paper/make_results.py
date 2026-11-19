@@ -1,25 +1,34 @@
 """Turns ../results/bench*/ JSONs into results.tex (macros, table rows, plot coordinates).
-Never hand-write numbers in main.tex; rerun:  python3 make_results.py"""
-import glob, json, os
+Never hand-write numbers in main.tex; rerun:  python3 make_results.py
+bench1-2 runs with opt "gaussw" are the AdamW-based variant (now GaussAdamW); bench3+ "gaussw" is the standalone optimizer."""
+import glob, json, math, os
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, "..", "results")
-METRIC = {"gpt": ("val_loss", min), "cifar": ("test_acc", max), "sst2": ("val_acc", max)}   # final metric, better
+METRIC = {"gpt": ("val_loss", min, ".3f"), "cifar": ("test_acc", max, ".1f"), "sst2": ("val_acc", max, ".1f")}
+TASKS = ("gpt", "cifar", "sst2")
 
 
-def label(c):
-    if c["opt"] == "adamw": return f"AdamW (wd {c['wd']:g})"
-    return f"GaussW {c['mode']}, $\\tau={c['tau']:g}$" + (", norm." if c["normalize"] else "")
+def variant(c, bench):
+    """Name of an optimizer variant, ignoring learning rate (tuned) and tau (reported separately)."""
+    o = c["opt"]
+    if o == "gaussw" and bench in ("bench1", "bench2"): o = "gaussadamw"
+    if o == "adamw": return "adamw"
+    if o == "sgd": return "sgd"
+    if o == "gaussadamw": return "gaussadamw" if c["mode"] == "outward" and not c["normalize"] else None
+    if math.isinf(c["tau"]): return "noGauss"
+    return f"gw_{c.get('norm', 'tensor')}" + ("_clip" if c.get("clip") else "")
 
 
 def load():
-    """{task: {variant: {lr: [runs]}}}, a variant being optimizer + its non-lr settings."""
+    """{task: {variant: {(lr, tau, wd, clip, norm): [runs]}}}"""
     out = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     for f in glob.glob(os.path.join(RES, "bench*", "*.json")):
-        d = json.load(open(f))
-        if "config" not in d: continue
-        c = d["config"]; out[c["task"]][label(c)][c["lr"]].append(d)
+        d = json.load(open(f)); c = d.get("config")
+        if not c: continue
+        v = variant(c, os.path.basename(os.path.dirname(f)))
+        if v: out[c["task"]][v][(c["lr"], c["tau"], c["wd"], c.get("clip"), c.get("norm", "tensor"))].append(d)
     return out
 
 
@@ -27,100 +36,76 @@ def mean(x): return sum(x) / len(x)
 def sd(x): return (sum((v - mean(x)) ** 2 for v in x) / max(1, len(x) - 1)) ** 0.5
 
 
-def mean_curve(runs):
-    """Average the per-seed learning curves (same eval steps)."""
-    return [(runs[0]["curve"][i][0], mean([r["curve"][i][1] for r in runs])) for i in range(len(runs[0]["curve"]))]
+def best_setting(settings, key, better):
+    """Setting with the best mean final metric over seeds; diverged runs (NaN) count as worst."""
+    score = lambda s: mean([r[key] if r[key] == r[key] else (math.inf if better is min else -math.inf) for r in settings[s]])
+    return better(settings, key=score)
 
 
-def steps_to(curve, target, better):
-    """First eval step whose value reaches the target (None if never)."""
-    for s, v in curve:
-        if (v <= target + 1e-9) if better is min else (v >= target - 1e-9): return s
-    return None
-
-
-def best_lr(lrs, key, better):
-    """lr with the best mean final metric over seeds."""
-    return better(lrs, key=lambda lr: mean([r[key] for r in lrs[lr]]))
-
-
-def zcol(task, runs):
-    """max |z| of weights; not reported for DistilBERT, whose pretrained embeddings dominate it"""
-    return "--" if task == "sst2" else f"{mean([r['max_abs_z'] for r in runs]):.1f}"
+def sci(x):
+    """5e-05 -> $5\\cdot10^{-5}$, 0.0001 -> $10^{-4}$"""
+    e = math.floor(math.log10(x)); m = x / 10 ** e
+    return f"$10^{{{e}}}$" if abs(m - 1) < 1e-9 else f"${m:g}\\cdot10^{{{e}}}$"
 
 
 def tex(name, v): return f"\\newcommand{{\\{name}}}{{{v}}}"
 
 
+ROWS = [("adamw", "AdamW (lr and weight decay tuned)", 2), ("sgd", "SGD with momentum", 1),
+        ("gaussadamw", "Gaussian multiplier on AdamW (ablation)", 2), ("noGauss", "GaussW without the Gaussian ($\\tau=\\infty$)", 1),
+        ("gw_tensor", "GaussW, per-tensor normalisation", 1), ("gw_row", "GaussW, per-row normalisation", 1),
+        ("gw_row_clip", "GaussW, per-row, step cap", 1)]
+
+
 def main():
     data, out, plots = load(), [], []
-    TAG = {"gpt": "Gpt", "cifar": "Cf", "sst2": "Sst"}
-    for task, variants in sorted(data.items()):
-        key, better = METRIC[task]; fmt = ".3f" if task == "gpt" else ".1f"
-        best = {v: best_lr(lrs, key, better) for v, lrs in variants.items()}
-        fin = {v: [r[key] for r in variants[v][best[v]]] for v in variants}
-        curves = {v: mean_curve(variants[v][best[v]]) for v in variants}
-        adam = [v for v in variants if v.startswith("AdamW")]
-        ref = better(adam, key=lambda v: mean(fin[v]))                     # best tuned AdamW (any weight decay)
-        target = mean(fin[ref]) if task != "gpt" else min(min(c for _, c in curves[v]) for v in adam)
-        # gpt: AdamW overfits, so its target is the lowest loss it reaches at ANY eval step, any lr, any wd
-        if task == "gpt":
-            peak = {v: min(min(c for _, c in mean_curve(rs)) for rs in variants[v].values()) for v in adam}
-            target = min(peak.values())
-            curves_all = {v: min((mean_curve(rs) for rs in variants[v].values()),
-                                 key=lambda c: steps_to(c, target, better) or 1e9) for v in variants}
-        else:
-            curves_all = curves
-        ref_steps = steps_to(curves_all[ref] if task != "gpt" else min(
-            (curves_all[v] for v in adam), key=lambda c: steps_to(c, target, better) or 1e9), target, better)
-        rows = []
-        order = sorted(variants, key=lambda v: (not v.startswith("AdamW"), v))
-        for v in order:
-            st = steps_to(curves_all[v], target, better)
-            sp = f"{ref_steps / st:.2f}$\\times$" if st else "never"
-            r0 = variants[v][best[v]][0]
-            rows.append(f"{v} & {best[v]:g} & {mean(fin[v]):{fmt}} $\\pm$ {sd(fin[v]):{fmt}} & "
-                        f"{st if st else '--'} & {sp} & {zcol(task, variants[v][best[v]])} \\\\")
-        T = TAG[task]
-        out.append(f"\\newcommand{{\\{T}Rows}}{{" + "\n".join(rows) + "}")
-        out += [tex(f"{T}Target", f"{target:{fmt}}"), tex(f"{T}RefSteps", ref_steps), tex(f"{T}Ref", ref)]
-        gw = [v for v in variants if v.startswith("GaussW")]
-        top = better(gw, key=lambda v: mean(fin[v]))
-        out += [tex(f"{T}AdamBest", f"{mean(fin[ref]):{fmt}}"), tex(f"{T}AdamBestSd", f"{sd(fin[ref]):{fmt}}"),
-                tex(f"{T}AdamLr", f"{best[ref]:g}"), tex(f"{T}GwBest", f"{mean(fin[top]):{fmt}}"),
-                tex(f"{T}GwBestSd", f"{sd(fin[top]):{fmt}}"), tex(f"{T}GwLr", f"{best[top]:g}"), tex(f"{T}GwName", top),
-                tex(f"{T}GwZ", f"{mean([r['max_abs_z'] for r in variants[top][best[top]]]):.1f}"),
-                tex(f"{T}AdamZ", f"{mean([r['max_abs_z'] for r in variants[ref][best[ref]]]):.1f}")]
-        st = steps_to(curves_all[top], target, better)
-        out.append(tex(f"{T}GwSteps", st if st else "--"))
-        out.append(tex(f"{T}GwSpeed", f"{ref_steps / st:.2f}" if st else "--"))
-        out.append(tex(f"{T}NLr", len(variants[ref])))
-        if task == "gpt":
-            # learning curves for the figure: AdamW wd 0.1 at its best-peak lr, strongest AdamW, best GaussW
-            base = "AdamW (wd 0.1)"
-            peak_lr = min(variants[base], key=lambda lr: min(c for _, c in mean_curve(variants[base][lr])))
-            pc = mean_curve(variants[base][peak_lr])
-            out += [tex("GptPeakLr", f"{peak_lr:g}"), tex("GptPeakStep", min(pc, key=lambda p: p[1])[0]),
-                    tex("GptPeakEnd", f"{pc[-1][1]:.2f}"), tex("GptPeakVal", f"{min(c for _, c in pc):.3f}")]
-            pv = min(c for _, c in pc)                      # GaussW steps to the wd-0.1 AdamW's best (any lr)
-            out.append(tex("GptGwToPeak", min(steps_to(mean_curve(rs), pv, min) or 10**9 for rs in variants[top].values())))
-            for name, c in (("CurvePeak", pc), ("CurveRef", curves[ref]), ("CurveGw", curves[top])):
-                plots.append(f"\\def\\{name}{{" + " ".join(f"({s},{v:.3f})" for s, v in c) + "}")
-            # quantization and weight statistics at the selected settings
-            for v, tag in ((base, "Base"), (ref, "Ref"), (top, "Gw")):
-                lr = peak_lr if v == base else best[v]; rs = variants[v][lr]
-                gap = mean([r["val_loss_w4"] - r["val_loss"] for r in rs])
-                out += [tex(f"Q{tag}Loss", f"{mean([r['val_loss'] for r in rs]):.3f}"),
-                        tex(f"Q{tag}Wf", f"{mean([r['val_loss_w4'] for r in rs]):.3f}"), tex(f"Q{tag}Gap", f"{gap:.3f}"),
-                        tex(f"Q{tag}Kurt", f"{mean([r['kurtosis_mean'] for r in rs]):.2f}"),
-                        tex(f"Q{tag}Z", f"{mean([r['max_abs_z'] for r in rs]):.1f}"), tex(f"Q{tag}Lr", f"{lr:g}")]
-    out.append(tex("NSeeds", len(next(iter(next(iter(data["gpt"].values())).values())))))
+    cells = defaultdict(dict)
+    for task in TASKS:
+        key, better, fmt = METRIC[task]
+        res = {}
+        for v, settings in data[task].items():
+            s = best_setting(settings, key, better); runs = settings[s]
+            vals = [r[key] for r in runs]
+            res[v] = dict(m=mean(vals), sd=sd(vals), lr=s[0], tau=s[1], wd=s[2], clip=s[3], runs=runs)
+        top = better((v for v in res), key=lambda v: res[v]["m"])
+        T = {"gpt": "Gpt", "cifar": "Cf", "sst2": "Sst"}[task]
+        for v, r in res.items():
+            cell = f"{r['m']:{fmt}}{{\\scriptsize$\\pm${r['sd']:{fmt}}}}"
+            cells[v][task] = f"\\textbf{{{cell}}}" if v == top else cell
+            V = {"adamw": "Adam", "sgd": "Sgd", "gaussadamw": "Ga", "noGauss": "Inf", "gw_tensor": "Ten", "gw_row": "Row", "gw_row_clip": "Clip"}[v]
+            out += [tex(f"{T}{V}", f"{r['m']:{fmt}}"), tex(f"{T}{V}Sd", f"{r['sd']:{fmt}}"), tex(f"{T}{V}Lr", f"{r['lr']:g}"),
+                    tex(f"{T}{V}Tau", f"{r['tau']:g}"), tex(f"{T}{V}Wd", f"{r['wd']:g}"),
+                    tex(f"{T}{V}Z", "--" if task == "sst2" else f"{mean([x['max_abs_z'] for x in r['runs']]):.1f}")]
+            if task == "gpt":
+                q = r["runs"]
+                out += [tex(f"Q{V}Gap", f"{mean([x['val_loss_w4'] - x['val_loss'] for x in q]):.3f}"),
+                        tex(f"Q{V}Kurt", f"{mean([x['kurtosis_mean'] for x in q]):.2f}")]
+                plots.append(f"\\def\\Curve{V}{{" + " ".join(f"({x[0][0]},{mean([y[i][1] for y in [z['curve'] for z in q]]):.3f})" for i, x in enumerate(zip(*[z['curve'] for z in q]))) + "}")
+        # divergence: GaussW settings whose runs end at chance (SST-2) or explode
+        if task == "sst2":
+            div = sorted({s[0] for v in ("gw_tensor", "gw_row", "noGauss") for s, rs in data[task].get(v, {}).items() if mean([x[key] for x in rs]) < 60})
+            out.append(tex("SstDivLr", " and ".join(sci(x) for x in div) if div else "--"))
+    # AdamW with default weight decay on the GPT: peak then overfit (for the figure caption)
+    g = data["gpt"]["adamw"]; base = {s: rs for s, rs in g.items() if s[2] == 0.1}
+    s_pk = min(base, key=lambda s: min(mean([r["curve"][i][1] for r in base[s]]) for i in range(len(base[s][0]["curve"]))))
+    pk = [(base[s_pk][0]["curve"][i][0], mean([r["curve"][i][1] for r in base[s_pk]])) for i in range(len(base[s_pk][0]["curve"]))]
+    plots.append("\\def\\CurvePeak{" + " ".join(f"({s},{v:.3f})" for s, v in pk) + "}")
+    out += [tex("GptPeakLr", f"{s_pk[0]:g}"), tex("GptPeakVal", f"{min(v for _, v in pk):.3f}"),
+            tex("GptPeakStep", min(pk, key=lambda p: p[1])[0]), tex("GptPeakEnd", f"{pk[-1][1]:.2f}")]
+    rows = []
+    for v, lab, state in ROWS:
+        if v not in cells: continue
+        rows.append(f"{lab} & {state} & " + " & ".join(cells[v].get(t, "--") for t in TASKS) + " \\\\")
+    out.append("\\newcommand{\\MainRows}{" + "\n".join(rows) + "}")
+    out.append(tex("NSeeds", 2))
     open(os.path.join(HERE, "results.tex"), "w").write("% generated by make_results.py, do not edit\n" + "\n".join(out + plots) + "\n")
-    print("\n".join(out))
+    print("\n".join(rows))
 
 
 if __name__ == "__main__":
-    c = [(1, 3.0), (2, 2.0), (3, 1.5)]
-    assert steps_to(c, 2.0, min) == 2 and steps_to(c, 1.0, min) is None and steps_to([(1, 80), (2, 90)], 85, max) == 2
-    assert best_lr({1: [{"m": 2.0}], 2: [{"m": 1.0}]}, "m", min) == 2
+    assert variant({"opt": "gaussw", "tau": 1.0, "norm": "row", "clip": 1.0, "mode": "outward", "normalize": False}, "bench5") == "gw_row_clip"
+    assert variant({"opt": "gaussw", "tau": 2.0, "mode": "outward", "normalize": False}, "bench2") == "gaussadamw"
+    assert variant({"opt": "gaussw", "tau": math.inf, "norm": "row"}, "bench4") == "noGauss"
+    assert sci(5e-05) == "$5\\cdot10^{-5}$" and sci(1e-4) == "$10^{-4}$"
+    assert best_setting({1: [{"m": float("nan")}], 2: [{"m": 1.0}]}, "m", min) == 2
     main()

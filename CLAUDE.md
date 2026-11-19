@@ -19,3 +19,11 @@ AdamW tuned on the same learning-rate grid; take numbers only from result JSONs;
 - bench3 (Kaggle mirfancof/gaussw-bench3, /root/irfan/kaggle-gaussw3, account via /root/irfan/kaggle2.sh): GaussW tau 1/2/inf
   vs AdamW (reused from bench1-2, same code) and SGD-momentum on GPT, CIFAR-10 (lr grid to 3e-2), SST-2.
   When done: copy JSONs to results/bench3, extend paper/make_results.py, rewrite paper around the standalone optimizer.
+
+## Paper (2026-11-19): rewritten around the standalone optimizer
+- paper/main.tex, numbers from paper/make_results.py (variants: adamw, sgd, gaussadamw, noGauss, gw_tensor, gw_row,
+  gw_row_clip). Results: per-row GaussW beats tuned AdamW on GPT (1.444 vs 1.497) and CIFAR-10 (88.4 vs 87.9);
+  without the Gaussian far worse; fine-tuning (SST-2) is the weak spot (diverges at lr >= 5e-5).
+- bench5 (kaggle-gaussw5, tauqueerdanish) tests a per-weight step cap (clip) for fine-tuning. When it lands: copy to
+  results/bench5, rerun make_results.py, add the clip row's result to the fine-tuning paragraph (macros \SstClip...).
+- Open: AdamW's best GPT lr (1e-3) is the grid edge; run AdamW wd 1.0 at 5e-4 before submission.

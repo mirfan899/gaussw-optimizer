@@ -63,7 +63,7 @@ def make_opt(model, a):
     gauss = dict(tau=a.tau, mode=a.mode, normalize=a.normalize, per_row=a.per_row, floor=a.floor)
     if a.opt == "gaussadamw":                                             # ablation: Gaussian multiplier on AdamW
         return GaussAdamW(groups, lr=a.lr, betas=(0.9, a.beta2), **gauss)
-    return GaussW(groups, lr=a.lr, beta=0.9, norm=a.norm, **gauss)                      # the proposed optimizer
+    return GaussW(groups, lr=a.lr, beta=0.9, norm=a.norm, clip=a.clip, **gauss)                      # the proposed optimizer
 
 
 def weight_stats(model):
@@ -195,7 +195,7 @@ if __name__ == "__main__":
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
     ap.add_argument("--tau", type=float, default=2.0); ap.add_argument("--mode", default="outward")
     ap.add_argument("--floor", type=float, default=0.0); ap.add_argument("--normalize", action="store_true")
-    ap.add_argument("--per_row", action="store_true"); ap.add_argument("--norm", default="tensor", choices=["tensor", "row"]); ap.add_argument("--beta2", type=float, default=0.999)
+    ap.add_argument("--per_row", action="store_true"); ap.add_argument("--norm", default="tensor", choices=["tensor", "row"]); ap.add_argument("--clip", type=float, default=None); ap.add_argument("--beta2", type=float, default=0.999)
     ap.add_argument("--steps", type=int, default=3000); ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--batch", type=int, default=64); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)

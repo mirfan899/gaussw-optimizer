@@ -94,3 +94,11 @@ def test_row_norm_ignores_inactive_rows():
         p = torch.nn.Parameter(torch.zeros(10, 4)); opt = GaussW([p], lr=1.0, weight_decay=0.0, tau=math.inf, norm=norm)
         p.grad = torch.zeros(10, 4); p.grad[3] = 1e-3; opt.step()
         assert abs(p[3].abs().mean().item() - expect) < 1e-3 and p[torch.arange(10) != 3].abs().max() == 0
+
+
+def test_clip_bounds_every_step():
+    """One coordinate dominates the gradient: without clip it moves ~sqrt(n)*lr, with clip=1 at most lr."""
+    for clip, bound in ((None, 10.0), (1.0, 1.0)):
+        p = torch.nn.Parameter(torch.zeros(1, 100)); opt = GaussW([p], lr=1.0, weight_decay=0.0, tau=math.inf, norm="row", clip=clip)
+        p.grad = torch.zeros(1, 100); p.grad[0, 0] = 5.0; opt.step()
+        assert abs(p.abs().max().item() - bound) < 1e-3

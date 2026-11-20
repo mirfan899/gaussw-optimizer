@@ -117,6 +117,8 @@ def main():
     clip = sst.get("gw_row_clip", {})                                     # step cap: stable at AdamW's best lr?
     at = [mean([r["val_acc"] for r in rs]) for s_, rs in clip.items() if s_[0] == a_best[0]]
     out.append(tex("SstClipAtAdamLr", f"{max(at):.1f}" if at else "--"))
+    c_at = {s_: rs for s_, rs in clip.items() if s_[0] == a_best[0]}          # its curve, for the SST-2 panel
+    plots.append(f"\\def\\SstCurveClip{{{mcurve(c_at[best_setting(c_at, 'val_acc', max)]) if c_at else '(0,50)'}}}")
     bad = sorted({s_[0] for s_, rs in clip.items() if min(r["val_acc"] for r in rs) < 60})
     out.append(tex("SstClipDivLr", " and ".join(sci(x) for x in bad) if bad else "--"))
 

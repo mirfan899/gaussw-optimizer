@@ -12,7 +12,7 @@
 \pgfplotsset{gw/.style={grid=major, grid style={gray!20}, tick label style={font=\scriptsize}, label style={font=\small},
   title style={font=\small}, legend style={font=\scriptsize, draw=none, fill=none}, every axis plot/.append style={thick}},
   adam/.style={orange!80!black, mark=square}, row/.style={blue!70!black, mark=*}, ten/.style={cyan!60!black, mark=diamond*},
-  inf/.style={red!60!black, mark=triangle}, sgd/.style={gray, mark=o, dashed}}
+  inf/.style={red!60!black, mark=triangle}, sgd/.style={gray, mark=o, dashed}, clip/.style={green!50!black, mark=none}}
 
 \title{GaussW: Per-Weight Step Sizes from the Weight Distribution,\\with Half the Memory of Adam}
 \author{Anonymous authors\\Paper under double-blind review}
@@ -239,16 +239,17 @@ AdamW.
       \addplot[sgd] coordinates {\CfCurveSgd}; \addlegendentry{SGD + momentum}
       \addplot[inf] coordinates {\CfCurveInf}; \addlegendentry{GaussW $\tau=\infty$}
       \addplot[row] coordinates {\CfCurveRow}; \addlegendentry{GaussW per-row}
-    \nextgroupplot[title={SST-2, fine-tuning}, xlabel={step}, ylabel={validation accuracy (\%)}, ymin=10, ymax=95,
-      legend pos=south east, /pgf/number format/1000 sep={,}]
-      \addplot[adam, mark=none] coordinates {\SstCurveAdam}; \addlegendentry{AdamW, lr \SstAdamLr}
-      \addplot[row, mark=none] coordinates {\SstCurveRow}; \addlegendentry{GaussW, lr \SstRowLr}
-      \addplot[row, mark=none, dashed] coordinates {\SstCurveRowDiv}; \addlegendentry{GaussW, lr \SstAdamLr}
+    \nextgroupplot[title={SST-2, fine-tuning}, xlabel={step}, ylabel={validation accuracy (\%)}, ymin=0, ymax=95,
+      legend style={at={(0.5,0.03)}, anchor=south, font=\tiny}, legend columns=2, /pgf/number format/1000 sep={,}]
+      \addplot[adam, mark=none] coordinates {\SstCurveAdam}; \addlegendentry{AdamW}
+      \addplot[row, mark=none] coordinates {\SstCurveRow}; \addlegendentry{GaussW, small lr}
+      \addplot[row, mark=none, dashed] coordinates {\SstCurveRowDiv}; \addlegendentry{GaussW}
+      \addplot[clip] coordinates {\SstCurveClip}; \addlegendentry{GaussW + cap}
   \end{groupplot}
   \end{tikzpicture}
   \caption{Left: CIFAR-10 test accuracy per epoch at each optimizer's best setting. Right: SST-2 fine-tuning of
   DistilBERT. At AdamW's learning rate GaussW first learns, then collapses to chance (dashed); at a smaller learning
-  rate it tracks AdamW. Means of \NSeeds{} seeds.}
+  rate it tracks AdamW. All SST-2 runs use AdamW's learning rate \SstAdamLr{} except ``small lr'' (\SstRowLr). With the step cap (green) GaussW stays stable at AdamW's learning rate. Means of \NSeeds{} seeds.}
   \label{fig:curves}
 \end{figure}
 

@@ -24,6 +24,7 @@ AdamW tuned on the same learning-rate grid; take numbers only from result JSONs;
 - paper/main.tex, numbers from paper/make_results.py (variants: adamw, sgd, gaussadamw, noGauss, gw_tensor, gw_row,
   gw_row_clip). Results: per-row GaussW beats tuned AdamW on GPT (1.444 vs 1.497) and CIFAR-10 (88.4 vs 87.9);
   without the Gaussian far worse; fine-tuning (SST-2) is the weak spot (diverges at lr >= 5e-5).
-- bench5 (kaggle-gaussw5, tauqueerdanish) tests a per-weight step cap (clip) for fine-tuning. When it lands: copy to
-  results/bench5, rerun make_results.py, add the clip row's result to the fine-tuning paragraph (macros \SstClip...).
-- Open: AdamW's best GPT lr (1e-3) is the grid edge; run AdamW wd 1.0 at 5e-4 before submission.
+- bench5 (step cap, results/bench5): per-row + cap fixes fine-tuning: SST-2 90.6 at lr 2e-5 (AdamW 90.5), stable at
+  5e-5 (89.0), still diverges at 1e-4. Cap is free on GPT (1.443) and CIFAR (88.5). In paper (Method + Fine-tuning).
+- bench6 (results/bench6): AdamW GPT at lr 5e-4 is worse (wd 0.3: 1.578, wd 1.0: 1.588) than at 1e-3 (1.497), so
+  AdamW's tuned baseline is settled. Untested: AdamW wd 0.1 at 5e-4 (wd 0.1 is AdamW's worst decay anyway).

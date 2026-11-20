@@ -78,6 +78,8 @@ row instead of one per weight. The step size of each weight comes from its posit
   w_i\leftarrow w_i(1-\eta\lambda)-\eta\,\tilde s_i\,d_i .
   \label{eq:step}
 \end{equation}
+An optional \emph{step cap} clips each coordinate of $d_t$ to $|d_i|\le c$ before \cref{eq:step}, so no weight moves by
+more than $c\,\eta$ in one step; we use $c\in\{1,3\}$ and report it as a separate variant.
 \begin{figure}[t]
   \centering
   \begin{tikzpicture}
@@ -252,20 +254,24 @@ AdamW.
 
 \subsection{Fine-tuning}
 \label{sec:finetune}
-Fine-tuning is where GaussW falls short (\cref{fig:curves}, right). With per-tensor normalisation it reaches only \SstTen\% on SST-2; per-row
+Fine-tuning is where GaussW without a step cap falls short (\cref{fig:curves}, right). With per-tensor normalisation it reaches only \SstTen\% on SST-2; per-row
 normalisation raises this to \SstRow\% (against \SstAdam\% for AdamW), because only a few rows of the embedding table
 receive gradients in each batch, and normalising over the whole table inflates their steps. Even per-row, GaussW is
 stable only at learning rates below AdamW's best; at \SstDivLr{} it diverges to chance accuracy. Without the Gaussian
 the result is the same (\SstInf\%), so the Gaussian neither causes nor cures this. Our explanation is the unbounded
 per-coordinate step noted in \cref{sec:method}: fine-tuning gradients are concentrated on few coordinates, which then
 move by much more than $\eta$, whereas Adam bounds every coordinate's step by about $\eta$.
+The step cap tests this explanation directly. With it, per-row GaussW reaches \SstClip\% $\pm$ \SstClipSd{} (against
+\SstAdam\% for AdamW) and stays stable at AdamW's best learning rate \SstDivOneLr{} (\SstClipAtAdamLr\%); only at
+\SstClipDivLr{} do some runs still diverge. On the GPT and CIFAR-10 the cap changes nothing (\GptClip{} and \CfClip\%),
+so it costs nothing where it is not needed.
 
 \section{Limitations}
 The models are small (a 3M-parameter GPT, a CNN and DistilBERT), the GPT task overfits, and each number is a mean
 over only \NSeeds{} seeds. Hyperparameters, including $\tau$, were selected on the reported validation and test sets,
-for every optimizer alike. On the GPT, AdamW's best learning rate is the smallest in its grid, and on SST-2 so is
-GaussW's, so slightly better settings may exist for both. GaussW has not yet been tested on large language models, where both its memory saving and
-its effect on quantization would matter most. Fine-tuning remains unreliable at the learning rates AdamW prefers.
+for every optimizer alike. On SST-2, GaussW's best learning rate is the smallest in its grid, so a slightly better setting may exist
+(for AdamW on the GPT, halving its best learning rate to $5\cdot10^{-4}$ is worse at weight decay 0.3 and 1.0). GaussW has not yet been tested on large language models, where both its memory saving and
+its effect on quantization would matter most. Without the step cap, fine-tuning is unreliable at the learning rates AdamW prefers.
 
 \section{Conclusion}
 GaussW gives every weight its own step size from where the weight sits in its tensor's distribution, with a single

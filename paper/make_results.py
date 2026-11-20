@@ -114,6 +114,11 @@ def main():
     plots += [f"\\def\\SstCurveAdam{{{mcurve(sst['adamw'][a_best])}}}", f"\\def\\SstCurveRow{{{mcurve(sst['gw_row'][r_best])}}}",
               f"\\def\\SstCurveRowDiv{{{mcurve(sst['gw_row'][r_div[0]]) if r_div else '(0,50)'}}}"]
     out.append(tex("SstDivOneLr", sci(a_best[0])))
+    clip = sst.get("gw_row_clip", {})                                     # step cap: stable at AdamW's best lr?
+    at = [mean([r["val_acc"] for r in rs]) for s_, rs in clip.items() if s_[0] == a_best[0]]
+    out.append(tex("SstClipAtAdamLr", f"{max(at):.1f}" if at else "--"))
+    bad = sorted({s_[0] for s_, rs in clip.items() if min(r["val_acc"] for r in rs) < 60})
+    out.append(tex("SstClipDivLr", " and ".join(sci(x) for x in bad) if bad else "--"))
 
     rows = []
     for v, lab, state in ROWS:

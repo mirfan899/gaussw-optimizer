@@ -28,3 +28,12 @@ AdamW tuned on the same learning-rate grid; take numbers only from result JSONs;
   5e-5 (89.0), still diverges at 1e-4. Cap is free on GPT (1.443) and CIFAR (88.5). In paper (Method + Fine-tuning).
 - bench6 (results/bench6): AdamW GPT at lr 5e-4 is worse (wd 0.3: 1.578, wd 1.0: 1.588) than at 1e-3 (1.497), so
   AdamW's tuned baseline is settled. Untested: AdamW wd 0.1 at 5e-4 (wd 0.1 is AdamW's worst decay anyway).
+
+## Audit fixes (2026-11-23)
+- Paper reframed: per-tensor GaussW (comparable grid) is the main comparison with AdamW. GPT 1.449 vs 1.497 (Welch 95% CI
+  of the difference [-0.075, -0.022]); CIFAR-10 tied (88.0 vs 87.9); per-row/cap means are higher but CIs include 0.
+- Fig. 2 now shows each method's best-final-loss curve (old figure used AdamW's worst lr to show "overfitting").
+- make_results.py: Welch CIs, tuning-budget table (Table 2, dagger = best lr at grid edge), noGauss split by norm
+  (noGauss / noGauss_row / noGauss_row_clip), sorted glob, NSeeds computed. Template: ICLR 2027.
+- Not yet run: bench7 (`~/personal/kaggle/gaussw-bench7`, 55 runs, ~5-6 h T4): seed 2 at every best setting, AdamW wd
+  on CIFAR-10, grid edges for per-row/cap, noGauss below 1e-3 on GPT. Copy outputs to results/bench7 and rebuild.

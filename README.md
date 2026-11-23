@@ -10,9 +10,9 @@ every weight its own step size from where the weight sits in its tensor's distri
     z = (w − μ) / σ,       s(z) = exp(−z² / 2τ²)               (μ, σ: mean and std of the weight's own tensor)
     w ← w·(1 − lr·λ) − lr · s(z) · d                           (s applied only to steps away from μ)
 
-Typical weights take full steps; outliers cannot become more extreme but can always shrink back. Adam adapts each
-weight's step to its gradient history with a second buffer; GaussW adapts it to the weight's value, with half the
-optimizer memory. `τ = ∞` gives per-tensor-normalised momentum SGD (the ablation). The earlier AdamW-based version is
+Typical weights take full steps; outward steps of outliers are damped (not blocked), and steps back toward the mean
+are never damped. Adam adapts each weight's step to its gradient history with a second buffer; GaussW adapts it to
+the weight's value, with one optimizer-state buffer instead of two (optimizer state only; total memory not measured). `τ = ∞` gives per-tensor-normalised momentum SGD (the ablation). The earlier AdamW-based version is
 kept as `GaussAdamW` for comparison.
 
 ![Step multiplier](docs/figures/gaussian_scale.svg)

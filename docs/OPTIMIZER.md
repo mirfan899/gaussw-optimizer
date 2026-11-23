@@ -2,7 +2,7 @@
 
 **One sentence.** GaussW gives every weight its own step size based on *where that weight sits in its tensor's
 distribution*: weights near the middle of the distribution take full steps, outliers cannot become more extreme,
-and the optimizer keeps only **one** state buffer (momentum), half of Adam's memory.
+and the optimizer keeps only **one** state buffer (momentum), half of Adam's optimizer state.
 
 - Adam asks: *how noisy has this weight's gradient been?* (needs a second buffer per weight)
 - GaussW asks: *how unusual is this weight compared with its neighbours?* (computed from the weights themselves,
@@ -134,7 +134,9 @@ Recommended: no weight decay on biases and normalisation parameters (as with Ada
 - **Scale-free:** multiplying a tensor's gradients by a constant does not change its step (like Adam).
 - **Exact ablation:** `tau=inf` is per-tensor-normalised momentum SGD; the unit tests check this equality, so the
   effect of the Gaussian can be measured cleanly.
-- **Lighter-tailed weights:** outliers cannot grow, which is what low-bit quantization needs.
+- **Smaller outliers:** outward steps of outlying weights are damped, so outliers grow more slowly (they still grow:
+  on the GPT max |z| goes from sqrt(3) at init to about 3.6, against 7-9 for AdamW). Weight distributions stay close
+  to their (uniform) initialisation.
 
 ## 8. Evidence so far, and what is being tested
 
@@ -142,7 +144,7 @@ Recommended: no weight decay on biases and normalisation parameters (as with Ada
 |---|---|
 | Unit tests (`tests/test_gaussw.py`): τ = ∞ equals normalised momentum, one state buffer, convergence | written; run on Kaggle before every benchmark |
 | Earlier version (Gaussian multiplier on top of AdamW, now the `GaussAdamW` ablation) | GPT: lower final loss than AdamW tuned over learning rate and weight decay (1.450 vs 1.497); CIFAR-10: 87.8% vs 87.0%; SST-2: within noise; smaller weight outliers and 4-bit quantization gap. No general speed-up. |
-| **Standalone GaussW** vs AdamW, SGD + momentum and GaussW without the Gaussian (τ = ∞), on GPT, CIFAR-10 and SST-2 | running on Kaggle (`gaussw-bench3`) |
+| **Standalone GaussW** vs AdamW, SGD + momentum and GaussW without the Gaussian (τ = ∞), on GPT, CIFAR-10 and SST-2 | done (bench3-6), see `paper/main.tex`: per-tensor GaussW beats tuned AdamW on the small, overfitting GPT (1.449 vs 1.497, 95% CI of the difference [-0.075, -0.022]); tied on CIFAR-10; the Gaussian beats τ = ∞ at every learning rate when training from scratch. Tuning budgets were unequal; `~/personal/kaggle/gaussw-bench7` closes the gaps and adds a third seed. |
 
 What would make the case strong: GaussW matching or beating AdamW with half the optimizer memory, and beating its
 own τ = ∞ version (which shows that the Gaussian is what helps). Larger language models are the next step after that.

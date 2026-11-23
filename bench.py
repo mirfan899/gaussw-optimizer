@@ -102,12 +102,15 @@ def run_gpt(a):
     text = open(path).read(); chars = sorted(set(text)); ix = {c: i for i, c in enumerate(chars)}
     data = torch.tensor([ix[c] for c in text]); n = int(0.9 * len(data))
     tr, va, T = data[:n].to(DEV), data[n:].to(DEV), 256
+    test = va
+    if a.holdout:                                   # tune on the last 1/9 of the training text; data[n:] is scored once
+        m = int(0.8 * len(data)); tr, va = data[:m].to(DEV), data[m:n].to(DEV)
     batch = lambda d: (lambda i: (torch.stack([d[j:j + T] for j in i]), torch.stack([d[j + 1:j + T + 1] for j in i])))(
         torch.randint(len(d) - T - 1, (a.batch,)))
     model = GPT(len(chars)).to(DEV); opt = make_opt(model, a)
 
     @torch.no_grad()
-    def val_loss():
+    def val_loss(va=va):
         model.eval(); g = torch.Generator(device="cpu").manual_seed(123); L = []
         for _ in range(50):
             i = torch.randint(len(va) - T - 1, (a.batch,), generator=g)
@@ -125,7 +128,8 @@ def run_gpt(a):
         if (it + 1) % (a.steps // 20) == 0:
             curve.append((it + 1, val_loss())); print(f"  step {it + 1} val {curve[-1][1]:.4f}", flush=True)
     res = {"val_loss": curve[-1][1], "curve": curve, **weight_stats(model)}
-    quantize_(model, 4); res["val_loss_w4"] = val_loss()
+    if a.holdout: res = {"tune_loss": curve[-1][1], "val_loss": val_loss(test), "curve": curve, **weight_stats(model)}
+    quantize_(model, 4); res["val_loss_w4"] = val_loss(test)
     return res
 
 
@@ -137,11 +141,15 @@ def run_cifar(a):
     xtr, xte = prep(tr), prep(te); mu, sd = xtr.mean((0, 2, 3), keepdim=True), xtr.std((0, 2, 3), keepdim=True)
     xtr, xte = ((xtr - mu) / sd).to(DEV), ((xte - mu) / sd).to(DEV)
     ytr, yte = torch.tensor(tr.targets, device=DEV), torch.tensor(te.targets, device=DEV)
+    xtest, ytest = xte, yte
+    if a.holdout:                                   # tune on 5000 held-out training images; the test set is scored once
+        perm = torch.randperm(len(xtr), generator=torch.Generator().manual_seed(1234)).to(DEV)
+        xte, yte, xtr, ytr = xtr[perm[:5000]], ytr[perm[:5000]], xtr[perm[5000:]], ytr[perm[5000:]]
     model = cnn().to(DEV); opt = make_opt(model, a)
     per_epoch = math.ceil(len(xtr) / a.batch); a.steps = a.epochs * per_epoch; it = 0; curve = []
 
     @torch.no_grad()
-    def acc():
+    def acc(xte=xte, yte=yte):
         model.eval(); c = sum((model(xte[i:i + 1000]).argmax(1) == yte[i:i + 1000]).sum().item() for i in range(0, len(xte), 1000))
         model.train(); return 100 * c / len(xte)
 
@@ -155,6 +163,8 @@ def run_cifar(a):
             loss = F.cross_entropy(model(x), ytr[idx])
             opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); it += 1
         curve.append((ep + 1, acc())); print(f"  epoch {ep + 1} acc {curve[-1][1]:.2f}", flush=True)
+    if a.holdout:
+        return {"tune_acc": curve[-1][1], "test_acc": acc(xtest, ytest), "curve": curve, **weight_stats(model)}
     return {"test_acc": curve[-1][1], "curve": curve, **weight_stats(model)}
 
 
@@ -166,11 +176,17 @@ def run_sst2(a):
     enc = lambda d: (tok(list(d["sentence"]), truncation=True, max_length=64, padding="max_length", return_tensors="pt"),
                      torch.tensor(list(d["label"])))
     (xtr, ytr), (xva, yva) = enc(ds["train"]), enc(ds["validation"])
+    xtest, ytest = xva, yva
+    if a.holdout:                                   # tune on 2000 held-out training sentences; GLUE validation is scored once
+        perm = torch.randperm(len(ytr), generator=torch.Generator().manual_seed(1234))
+        h, k = perm[:2000], perm[2000:]
+        xva, yva = {key: v[h] for key, v in xtr.items()}, ytr[h]
+        xtr, ytr = {key: v[k] for key, v in xtr.items()}, ytr[k]
     model = AutoModelForSequenceClassification.from_pretrained(name, num_labels=2).to(DEV); opt = make_opt(model, a)
     a.steps = a.epochs * math.ceil(len(ytr) / a.batch); every = a.steps // 20; it = 0; curve = []
 
     @torch.no_grad()
-    def acc():
+    def acc(xva=xva, yva=yva):
         model.eval(); c = 0
         for i in range(0, len(yva), 256):
             out = model(input_ids=xva["input_ids"][i:i + 256].to(DEV), attention_mask=xva["attention_mask"][i:i + 256].to(DEV))
@@ -187,6 +203,8 @@ def run_sst2(a):
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); it += 1
             if it % every == 0:
                 curve.append((it, acc())); print(f"  step {it} acc {curve[-1][1]:.2f}", flush=True)
+    if a.holdout:
+        return {"tune_acc": curve[-1][1], "val_acc": acc(xtest, ytest), "curve": curve, **weight_stats(model)}
     return {"val_acc": curve[-1][1], "curve": curve, **weight_stats(model)}
 
 
@@ -197,7 +215,7 @@ if __name__ == "__main__":
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
     ap.add_argument("--tau", type=float, default=2.0); ap.add_argument("--mode", default="outward")
     ap.add_argument("--floor", type=float, default=0.0); ap.add_argument("--normalize", action="store_true")
-    ap.add_argument("--stat_beta", type=float, default=0.0, help="running average of mean/variance (0 = fresh each step)"); ap.add_argument("--no_gauss_bias", action="store_true", help="Gaussian multiplier on weight matrices only"); ap.add_argument("--per_row", action="store_true"); ap.add_argument("--norm", default="tensor", choices=["tensor", "row"]); ap.add_argument("--clip", type=float, default=None); ap.add_argument("--beta2", type=float, default=0.999)
+    ap.add_argument("--holdout", action="store_true", help="select on held-out training data; score the test split once at the end"); ap.add_argument("--stat_beta", type=float, default=0.0, help="running average of mean/variance (0 = fresh each step)"); ap.add_argument("--no_gauss_bias", action="store_true", help="Gaussian multiplier on weight matrices only"); ap.add_argument("--per_row", action="store_true"); ap.add_argument("--norm", default="tensor", choices=["tensor", "row"]); ap.add_argument("--clip", type=float, default=None); ap.add_argument("--beta2", type=float, default=0.999)
     ap.add_argument("--steps", type=int, default=3000); ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--batch", type=int, default=64); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)

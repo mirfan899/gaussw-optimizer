@@ -36,8 +36,8 @@ weight's z-score, $\exp(-z^2/2\tau^2)$, applied only to steps that move the weig
 Without the Gaussian, GaussW reduces to normalised momentum SGD, which gives a direct ablation. On a small
 character-level GPT trained from scratch, per-tensor GaussW reaches a validation loss of \GptTen{} against \GptAdam{}
 for AdamW tuned over learning rate and weight decay (difference \DGptTen{}, 95\% CI \DGptTenCI{}); this task overfits,
-and part of the gain may be regularisation. On CIFAR-10 GaussW and AdamW are within noise (\CfTen\% and \CfRow\% for
-the per-tensor and per-row variants against \CfAdam\%). When training from scratch, removing the Gaussian makes
+and part of the gain may be regularisation. On CIFAR-10 per-tensor GaussW ties AdamW (\CfTen\% against \CfAdam\%); per-row GaussW reaches \CfRow\%, a
+gain under one point found on a smaller learning-rate grid. When training from scratch, removing the Gaussian makes
 GaussW worse at every learning rate tested. GaussW keeps weight distributions close to their initialisation, with smaller maximum z-scores
 and a smaller loss increase under 4-bit quantization. Fine-tuning DistilBERT diverges at AdamW's preferred learning
 rate unless each coordinate's step is capped. All results are from small models with \NSeeds{} seeds; we state where
@@ -234,14 +234,15 @@ intervals; with \NSeeds{} seeds per arm these intervals are wide.
 \GptAdamLr); at GaussW's weight decay $\lambda=\GptAdamDefWd$ it reaches \GptAdamDef{}. Over all of AdamW's settings
 and all evaluation steps, the lowest validation loss is \GptAdamEarlyStop{}, so early stopping would not close the gap.
 Per-tensor GaussW reaches \GptTen{} $\pm$ \GptTenSd{} (difference \DGptTen{}, CI \DGptTenCI{}). The per-row variant
-(\GptRow) and the step cap (\GptClip) have lower means, but their intervals include zero (\DGptRowCI{} and \DGptClipCI{}).
+(\GptRow) and the step cap (\GptClip) are also better than AdamW (\DGptRowCI{} and \DGptClipCI{}).
 Because the GPT overfits at most learning rates, we cannot separate better optimisation from implicit regularisation;
 we did not record training loss.
 
 \textbf{CIFAR-10.} Per-tensor GaussW (\CfTen\% $\pm$ \CfTenSd) and AdamW (\CfAdam\% $\pm$ \CfAdamSd) are tied
 (difference \DCfTen{}, CI \DCfTenCI{}). Per-row GaussW reaches \CfRow\% $\pm$ \CfRowSd{} and per-row with the cap
-\CfClip\%; their intervals (\DCfRowCI{}, \DCfClipCI{}) also include zero, and these two variants were tuned at fewer
-learning rates with the best one at the edge (\cref{tab:budget}). We do not claim an improvement over AdamW on CIFAR-10.
+\CfClip\%; their intervals (\DCfRowCI{}, \DCfClipCI{}) exclude zero, but these two variants were tuned at fewer
+learning rates with the best one at the edge (\cref{tab:budget}), and the gain is under one point. We therefore do not
+claim a robust improvement over AdamW on CIFAR-10.
 AdamW's weight decay was not tuned on this task.
 
 \textbf{Ablation: the Gaussian.} The ablation changes only $\tau$, at matched normalisation, weight decay and

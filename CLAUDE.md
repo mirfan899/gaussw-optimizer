@@ -37,3 +37,8 @@ AdamW tuned on the same learning-rate grid; take numbers only from result JSONs;
   (noGauss / noGauss_row / noGauss_row_clip), sorted glob, NSeeds computed. Template: ICLR 2027.
 - Not yet run: bench7 (`~/personal/kaggle/gaussw-bench7`, 55 runs, ~5-6 h T4): seed 2 at every best setting, AdamW wd
   on CIFAR-10, grid edges for per-row/cap, noGauss below 1e-3 on GPT. Copy outputs to results/bench7 and rebuild.
+- bench7 (DONE 2026-11-24, results/bench7, tauqueerdanish/gaussw-bench7, 20 runs): ONLY seed 2 at each variant's
+  best setting. make_results selects settings on seeds 0-1, then reports all seeds. With 3 seeds the GPT per-row/cap
+  CIs exclude 0 ([-0.069,-0.034], [-0.065,-0.042]) and CIFAR per-row/cap CIs exclude 0 (+0.2..+0.8, under 1 point, smaller grid).
+  The planned 55-run bench7 (~/personal/kaggle/gaussw-bench7) is NOT run; if run, drop its seed-2-at-best runs or put the
+  rest in results/bench8+ so seed 2 is not counted twice.

@@ -38,8 +38,10 @@ def sd(x): return (sum((v - mean(x)) ** 2 for v in x) / max(1, len(x) - 1)) ** 0
 
 
 def best_setting(settings, key, better):
-    """Setting with the best mean final metric over seeds; diverged runs (NaN) count as worst."""
-    score = lambda s: mean([r[key] if r[key] == r[key] else (math.inf if better is min else -math.inf) for r in settings[s]])
+    """Setting with the best mean final metric over seeds 0-1 (every setting has them; seed 2 was run only at the
+    chosen settings, so it confirms rather than selects); diverged runs (NaN) count as worst."""
+    score = lambda s: mean([r[key] if r[key] == r[key] else (math.inf if better is min else -math.inf)
+                            for r in settings[s] if r.get("config", {}).get("seed", 0) < 2] or [r[key] for r in settings[s]])
     return better(settings, key=score)
 
 

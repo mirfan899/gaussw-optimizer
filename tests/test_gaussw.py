@@ -102,3 +102,32 @@ def test_clip_bounds_every_step():
         p = torch.nn.Parameter(torch.zeros(1, 100)); opt = GaussW([p], lr=1.0, weight_decay=0.0, tau=math.inf, norm="row", clip=clip)
         p.grad = torch.zeros(1, 100); p.grad[0, 0] = 5.0; opt.step()
         assert abs(p.abs().max().item() - bound) < 1e-3
+
+
+def test_stat_beta_zero_is_fresh_statistics():
+    torch.manual_seed(0)
+    w0 = torch.randn(8, 5)
+    outs = []
+    for sb in (0.0, None):
+        p = torch.nn.Parameter(w0.clone())
+        opt = GaussW([p], lr=1e-2, tau=1.0) if sb is None else GaussW([p], lr=1e-2, tau=1.0, stat_beta=sb)
+        for i in range(5):
+            torch.manual_seed(i); p.grad = torch.randn_like(p); opt.step()
+        outs.append(p.detach().clone())
+    assert torch.equal(outs[0], outs[1])
+
+
+def test_running_stats_follow_history():
+    from gaussw.optimizer import running_stats
+    g = dict(stat_beta=0.9, tau=1.0, per_row=False)
+    st = {}
+    p = torch.randn(1000)
+    mu, sd = running_stats(p, st, g)
+    assert torch.allclose(mu, p.mean().view(1, 1)) and torch.allclose(sd, p.std().view(1, 1))  # bias-corrected
+    q = p + 5.0                                       # the tensor jumps: the running mean lags behind
+    mu2, _ = running_stats(q, st, g)
+    assert p.mean() < mu2.item() < q.mean()
+    p2 = torch.nn.Parameter(torch.randn(6, 4))
+    opt = GaussW([p2], lr=1e-2, stat_beta=0.9, per_row=True)
+    p2.grad = torch.randn_like(p2); opt.step()
+    assert opt.state[p2]["mu"].shape == (6, 1)

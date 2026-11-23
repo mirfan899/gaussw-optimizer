@@ -56,6 +56,8 @@ def make_opt(model, a):
     decay = [p for n, p in model.named_parameters() if p.dim() >= 2]
     rest = [p for n, p in model.named_parameters() if p.dim() < 2]      # biases and norms: no weight decay
     groups = [dict(params=decay, weight_decay=a.wd), dict(params=rest, weight_decay=0.0)]
+    if a.no_gauss_bias and a.opt in ("gaussw", "gaussadamw"):
+        groups[1]["tau"] = float("inf")                                  # biases and norms: plain step, no Gaussian
     if a.opt == "adamw":
         return torch.optim.AdamW(groups, lr=a.lr, betas=(0.9, a.beta2))
     if a.opt == "sgd":
@@ -195,7 +197,7 @@ if __name__ == "__main__":
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
     ap.add_argument("--tau", type=float, default=2.0); ap.add_argument("--mode", default="outward")
     ap.add_argument("--floor", type=float, default=0.0); ap.add_argument("--normalize", action="store_true")
-    ap.add_argument("--per_row", action="store_true"); ap.add_argument("--norm", default="tensor", choices=["tensor", "row"]); ap.add_argument("--clip", type=float, default=None); ap.add_argument("--beta2", type=float, default=0.999)
+    ap.add_argument("--no_gauss_bias", action="store_true", help="Gaussian multiplier on weight matrices only"); ap.add_argument("--per_row", action="store_true"); ap.add_argument("--norm", default="tensor", choices=["tensor", "row"]); ap.add_argument("--clip", type=float, default=None); ap.add_argument("--beta2", type=float, default=0.999)
     ap.add_argument("--steps", type=int, default=3000); ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--batch", type=int, default=64); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)

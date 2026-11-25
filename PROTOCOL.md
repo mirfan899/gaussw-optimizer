@@ -31,3 +31,11 @@ Base = the bench7 setting of each optimizer per task (tensor norm for GaussW). O
 - GaussW: lr x0.5 / x2, wd /3 / x3, tau x0.5 / x2, --norm row, --no_gauss_bias, --stat_beta 0.9 / 0.99 (11 runs per task).
 - AdamW: lr x0.5 / x2, wd /3 / x3, beta2 one step down/up (0.95 -> 0.9 / 0.99; 0.999 -> 0.99 / 0.9999) (7 runs per task).
 - 54 runs in total, from /root/irfan/kaggle-gaussw8 (notebook built by make_bench8.py).
+
+## bench9 selection rules (fixed 2026-11-25, after bench8, before any bench9 run)
+Two points the earlier text left open, now fixed:
+1. Ties on the held-out metric (equal at the stored precision): pick the setting with the lower learning rate; if still tied, the base setting. (Only SST-2 AdamW wd_up vs lr_up tied: wd_up has the lower lr, so wd_up.)
+2. Variants (per_row, no_gauss_bias, stat_beta 0.9/0.99): a variant wins a task if its held-out metric beats the GaussW base on that task. It enters the method only with wins on >= 2 of 3 tasks, and only the single variant with the most wins enters (variants are not combined, since combinations were not run). Result: per_row won 3/3, the others 2/3 each, so only per_row enters; the others stay ablations.
+GaussW and AdamW per task = best held-out setting among the allowed bench8 runs (bench9_selection.json, produced by make_bench9.py from the bench8 JSON files). SGD was not tuned in bench8, so bench9 stage 1 runs an SGD lr grid (seed 0, --holdout, wd fixed: gpt 0, cifar 5e-4, sst2 0.01; lr gpt {0.1,0.3,1}, cifar {0.03,0.1,0.3}, sst2 {3e-3,1e-2,3e-2,1e-1}) and picks the best held-out lr (tie -> lower lr) before seeds 1-3. If the best lr is at an edge of the grid it is reported as such.
+bench9 runs use --holdout (same data as bench8, test scored once), seeds 1, 2, 3.
+Caveats to report: GaussW had 11 variants and AdamW 7 in bench8; selection used a single seed.

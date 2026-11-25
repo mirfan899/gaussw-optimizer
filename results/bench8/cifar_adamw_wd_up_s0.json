@@ -1,0 +1,72 @@
+{
+ "tune_acc": 87.96,
+ "test_acc": 87.05,
+ "curve": [
+  [
+   1,
+   51.5
+  ],
+  [
+   2,
+   56.0
+  ],
+  [
+   3,
+   64.68
+  ],
+  [
+   4,
+   65.86
+  ],
+  [
+   5,
+   70.38
+  ],
+  [
+   6,
+   72.32
+  ],
+  [
+   7,
+   79.36
+  ],
+  [
+   8,
+   83.54
+  ],
+  [
+   9,
+   87.22
+  ],
+  [
+   10,
+   87.96
+  ]
+ ],
+ "kurtosis_mean": 1.9821960926055908,
+ "kurtosis_max": 5.5157928466796875,
+ "max_abs_z": 9.033371925354004,
+ "config": {
+  "task": "cifar",
+  "opt": "adamw",
+  "lr": 0.03,
+  "wd": 0.15000000000000002,
+  "tau": 2.0,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": false,
+  "holdout": true,
+  "stat_beta": 0.0,
+  "no_gauss_bias": false,
+  "per_row": false,
+  "norm": "tensor",
+  "clip": null,
+  "beta2": 0.999,
+  "steps": 1760,
+  "epochs": 10,
+  "batch": 256,
+  "seed": 0,
+  "out": "cifar_adamw_wd_up_s0.json"
+ },
+ "seconds": 136.08028364181519
+}

@@ -44,3 +44,12 @@ Caveats to report: GaussW had 11 variants and AdamW 7 in bench8; selection used 
 - Kernel version 1 (tauqueerdanish/gaussw-bench9) ran the SGD lr grid (stage 1, seed 0, --holdout) and then crashed in the cell that selects the SGD lr (a Python bug: a JSON "true" pasted into code). No seed 1-3 run was started.
 - The stage-1 held-out results (results/bench9/stage1) picked by the rule above: GPT lr 0.3 (interior), CIFAR-10 lr 0.3 (UPPER EDGE of the grid 0.03/0.1/0.3), SST-2 lr 0.003 (LOWER EDGE of the grid 0.003/0.01/0.03/0.1). SGD may be under-tuned on CIFAR-10 and SST-2; report this.
 - The weekly GPU quota of the tauqueerdanish account ran out, so the confirmation runs (GaussW and AdamW at the bench8 choices, SGD at the lr above, seeds 1-3, 27 runs) run as mirfan899/gaussw-bench9. The notebook no longer has a stage 1 (make_bench9.py updated). Nothing else changed: no test number was used to choose a setting.
+
+## bench9 result and bench10 (added 2026-11-26, after bench9 was read, before any bench10 run)
+bench9 (seeds 1-3, test scored once): the 95% CI of GaussW minus AdamW includes 0 on all three tasks
+(GPT loss +0.005 [-0.017, +0.028]; CIFAR-10 +0.17 [-0.26, +0.60]; SST-2 -1.11 [-3.39, +1.18]); GaussW beats SGD on all three
+(CI excludes 0; the SGD lr is at the grid edge on CIFAR-10 and SST-2). The three-seed intervals are too wide to show equivalence.
+- bench10 = seeds 4-8 at exactly the bench9 settings (bench9_selection.json, SGD lr as in bench9), --holdout, test scored once.
+  Built by make_bench10.py (kernel mirfan899/gaussw-bench10, two GPU queues). No setting is changed after seeing bench9.
+- The final analysis POOLS seeds 1-8 whatever bench10 shows (no stopping on the outcome). The claims rules above apply unchanged.
+- Optimizer-state memory is measured with mem_measure.py (bytes of per-parameter optimizer tensors after one step).

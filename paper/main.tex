@@ -33,14 +33,16 @@ Adaptive optimizers set each weight's step size from a second-moment estimate of
 different signal: the weight's own position in its tensor. GaussW keeps a single momentum buffer, normalises the
 momentum to unit root-mean-square per tensor or per row, and multiplies each coordinate's step by a Gaussian of the
 weight's z-score, $\exp(-z^2/2\tau^2)$, applied only to steps that move the weight away from the tensor mean.
-Without the Gaussian, GaussW reduces to normalised momentum SGD, which gives a direct ablation. On a small
-character-level GPT trained from scratch, per-tensor GaussW reaches a validation loss of \GptTen{} against \GptAdam{}
-for AdamW tuned over learning rate and weight decay (difference \DGptTen{}, 95\% CI \DGptTenCI{}); this task overfits,
-and part of the gain may be regularisation. On CIFAR-10 per-tensor GaussW ties AdamW (\CfTen\% against \CfAdam\%); per-row GaussW reaches \CfRow\%, a
-gain under one point found on a smaller learning-rate grid. When training from scratch, removing the Gaussian makes
+Without the Gaussian, GaussW reduces to normalised momentum SGD, which gives a direct ablation. In exploratory runs whose
+settings were chosen on the reported metric, per-tensor GaussW reaches a validation loss of \GptTen{} on a small
+character-level GPT against \GptAdam{} for AdamW tuned over learning rate and weight decay, and ties it on CIFAR-10
+(\CfTen\% against \CfAdam\%). A confirmation fixed in advance, with settings chosen on held-out data and \CgSeeds{}
+fresh seeds, does not reproduce an advantage over AdamW: the 95\% intervals of the paired difference include zero on all three
+tasks (GPT loss \CgGptDAw, CIFAR-10 \CgCfDAw{} points, SST-2 \CgSstDAw{} points), while GaussW beats SGD with momentum on all three. It
+keeps half of AdamW's optimizer state, which we measure. When training from scratch, removing the Gaussian makes
 GaussW worse at every learning rate tested. GaussW keeps weight distributions close to their initialisation, with smaller maximum z-scores
 and a smaller loss increase under 4-bit quantization. Fine-tuning DistilBERT diverges at AdamW's preferred learning
-rate unless each coordinate's step is capped. All results are from small models with \NSeeds{} seeds; we state where
+rate unless each coordinate's step is capped. All results are from small models with \NSeeds{} seeds (exploratory) or \CgSeeds{} seeds (confirmation); we state where
 the tuning budgets of the methods differ.
 \end{abstract}
 
@@ -62,8 +64,8 @@ its tensor, applied only to steps that move the weight outward. Our contribution
         as a component that can be switched off ($\tau=\infty$) to recover normalised momentum SGD exactly
         (\cref{sec:method});
   \item a controlled evaluation on training from scratch and fine-tuning against AdamW, SGD with momentum and the
-        ablation without the Gaussian, reporting each method's tuning budget and confidence intervals
-        (\cref{sec:exp}); when training from scratch, the Gaussian improves normalised momentum at every learning
+        ablation without the Gaussian, reporting each method's tuning budget and confidence intervals,
+        and a confirmation with settings, seeds and allowed claims fixed in advance (\cref{sec:exp,sec:confirm}); when training from scratch, the Gaussian improves normalised momentum at every learning
         rate tested;
   \item a failure analysis of fine-tuning, where normalisation lets a few coordinates take steps much larger than
         $\eta$, and a per-coordinate step cap that removes the divergence (\cref{sec:finetune}).
@@ -123,8 +125,8 @@ converges, $\sigW$ shrinks, the remaining large weights get ever larger $|z_i|$ 
 Damping only outward steps slows growth while leaving the way back open. It does not bound $|z_i|$: $\muW$ and $\sigW$
 change during training, and an outward step is damped, not removed, so outliers can still grow (\cref{sec:quant}).
 
-\paragraph{Properties.} \emph{State:} one buffer per parameter, against two for Adam; this is optimizer state only,
-not total training memory, and we did not measure memory or wall-clock time. \emph{Extra work per step:} a mean, a
+\paragraph{Properties.} \emph{State:} one buffer per parameter, against two for Adam; this is optimizer state only;
+we measure its size (\cref{sec:confirm}) but not total training memory or wall-clock time. \emph{Extra work per step:} a mean, a
 standard deviation and an RMS per group and an elementwise exponential. \emph{Step size:} since
 $\RMS_{\mathcal{G}}(d)\le1$, a single coordinate satisfies $|d_i|\le\sqrt{|\mathcal{G}|}$, so without a cap one weight
 can move by up to $\eta_t\sqrt{|\mathcal{G}|}$ when its gradient dominates its group; Adam's step is about $\eta_t$
@@ -339,6 +341,67 @@ is open.
   \label{fig:curves}
 \end{figure}
 
+\subsection{Pre-registered confirmation}
+\label{sec:confirm}
+The numbers above select each method's setting on the reported metric, so they are optimistic. We therefore ran a
+confirmation whose rules were written down before the runs (\texttt{PROTOCOL.md} in the code repository). Settings were
+chosen on held-out data (the last 10\% of the GPT text, 5{,}000 training images, 2{,}000 training sentences) by changing one
+hyperparameter at a time around the base setting of each method (11 variants of GaussW and 7 of AdamW per task, one seed;
+learning rate and weight decay got the same number of variants for both). Each method was then run at its chosen setting with
+\CgSeeds{} fresh seeds, and the test metric was scored once. SGD with momentum uses the best learning rate of a small
+held-out grid; on CIFAR-10 and SST-2 that rate is at the edge of the grid, so SGD may be under-tuned. A claim that GaussW beats a
+method was allowed only if the 95\% interval of the paired difference excludes zero.
+
+\begin{table}[t]
+  \centering
+  \caption{Confirmation (mean $\pm$ sample std over \CgSeeds{} fresh seeds; test metric scored once). The last two
+  columns are GaussW minus the optimizer named, with the 95\% $t$-interval of the paired difference; for the GPT a negative
+  difference favours GaussW.}
+  \label{tab:confirm}
+  \small
+  \begin{tabular}{lccccc}
+    \toprule
+    Task & GaussW & AdamW & SGD & GaussW $-$ AdamW & GaussW $-$ SGD \\
+    \midrule
+    \ConfRows
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}
+    \begin{groupplot}[gw, group style={group size=3 by 1, horizontal sep=0.6cm}, width=0.36\linewidth, height=3.4cm,
+      ymin=0.4, ymax=2.6, ytick={1,2}, ymajorgrids=false, xlabel style={font=\scriptsize}, scaled x ticks=false]
+      \nextgroupplot[title={GPT loss (nats)}, yticklabels={vs AdamW, vs SGD}, xlabel={advantage of GaussW}]
+        \draw[gray, dashed] (axis cs:0,0.4) -- (axis cs:0,2.6);
+        \addplot[only marks, mark=*, blue!70!black, error bars/.cd, x dir=both, x explicit] coordinates {\CgPlotGptAw \CgPlotGptSg};
+      \nextgroupplot[title={CIFAR-10 (points)}, yticklabels={}, xlabel={advantage of GaussW}]
+        \draw[gray, dashed] (axis cs:0,0.4) -- (axis cs:0,2.6);
+        \addplot[only marks, mark=*, blue!70!black, error bars/.cd, x dir=both, x explicit] coordinates {\CgPlotCfAw \CgPlotCfSg};
+      \nextgroupplot[title={SST-2 (points)}, yticklabels={}, xlabel={advantage of GaussW}]
+        \draw[gray, dashed] (axis cs:0,0.4) -- (axis cs:0,2.6);
+        \addplot[only marks, mark=*, blue!70!black, error bars/.cd, x dir=both, x explicit] coordinates {\CgPlotSstAw \CgPlotSstSg};
+    \end{groupplot}
+  \end{tikzpicture}
+  \caption{Confirmation: advantage of GaussW over AdamW and over SGD with momentum (positive = GaussW better; for the GPT
+  the sign of the loss difference is flipped), with 95\% intervals over \CgSeeds{} seeds. A claim is allowed only when the
+  interval does not cross the dashed line.}
+  \label{fig:confirm}
+\end{figure}
+
+\Cref{tab:confirm,fig:confirm} do not reproduce an advantage over AdamW. The interval of the difference includes zero on all
+three tasks, and on SST-2 the point estimate favours AdamW (\CgSstDAw{}, CI \CgSstDAwCI), with AdamW's seeds spread over
+\CgSstAwSd{} points. The small advantage of the exploratory GPT and CIFAR-10 results (\DGptTen{} and \DCfTen{}) is
+therefore within what the selection on the test metric can produce. Against SGD with momentum the interval excludes zero on all
+three tasks (GPT \CgGptDSgCI, CIFAR-10 \CgCfDSgCI, SST-2 \CgSstDSgCI), subject to the SGD grid caveat above. With \CgSeeds{}
+seeds the intervals are too wide to show that GaussW matches AdamW.
+
+\paragraph{Optimizer state.} We measured the bytes of the per-parameter tensors each optimizer keeps after one step
+(\texttt{mem\_measure.py}, float32). AdamW holds \MemGptAw{} MB for the \MemGptParams{} MB GPT, \MemCfAw{} MB for the \MemCfParams{} MB CNN and
+\MemSstAw{} MB for DistilBERT (\MemSstParams{} MB of weights); GaussW holds \MemGptGw{}, \MemCfGw{} and \MemSstGw{} MB, as SGD with momentum does.
+This is optimizer state only, not peak training memory or time.
+
 \subsection{Fine-tuning}
 \label{sec:finetune}
 Fine-tuning is where GaussW without a step cap falls short (\cref{fig:curves}, right). With per-tensor normalisation
@@ -358,18 +421,20 @@ $c=\GptClipCap$ on the GPT and CIFAR-10), so it adds a hyperparameter. On the GP
 
 \section{Limitations}
 The models are small (a 3M-parameter GPT, a CNN and DistilBERT), the GPT task overfits, and each number is a mean
-over only \NSeeds{} seeds, so most confidence intervals are wide. Hyperparameters, including $\tau$ and $c$, were
-selected on the reported validation and test sets. Tuning budgets differ between methods (\cref{tab:budget}): AdamW's
+over only \NSeeds{} seeds, so most confidence intervals are wide. In the exploratory tables, hyperparameters including $\tau$ and $c$ were
+selected on the reported validation and test sets; only the confirmation (\cref{sec:confirm}) selects on held-out data, and
+it finds no significant difference from AdamW. Tuning budgets differ between methods (\cref{tab:budget}): AdamW's
 weight decay was tuned only on the GPT, GaussW's $\tau$ on the GPT and CIFAR-10, and the per-row and capped variants were run at
-few learning rates. Several best settings lie at the edge of their grids. We report optimizer state, not measured
+few learning rates. Several best settings lie at the edge of their grids. We report the measured size of the optimizer state, not peak training
 memory or time. GaussW has not been tested on large language models, where both the memory saving and the effect on
 quantization would matter most. Without the step cap, fine-tuning is unreliable at the learning rates AdamW prefers.
 
 \section{Conclusion}
 GaussW sets each weight's step size from where the weight sits in its tensor's distribution, on top of normalised
 momentum with a single buffer. When training from scratch, the Gaussian multiplier improves normalised momentum SGD at
-every learning rate we tried; in fine-tuning it makes no difference. Against AdamW, per-tensor GaussW is better on a small, overfitting GPT and tied on CIFAR-10; its weights
-keep a distribution close to their initialisation and quantize with a smaller loss increase. Fine-tuning needs a
+every learning rate we tried; in fine-tuning it makes no difference. Against AdamW, exploratory results favour per-tensor GaussW on a small, overfitting GPT and tie on CIFAR-10, but the
+confirmation with held-out selection finds no significant difference on any of the three tasks, while GaussW beats SGD with
+momentum and keeps half of AdamW's optimizer state; its weights keep a distribution close to their initialisation and quantize with a smaller loss increase. Fine-tuning needs a
 per-coordinate step cap. Equal tuning budgets, more seeds and larger models, including comparisons with Adam-mini and
 Lion at matched memory, are needed before GaussW can be recommended over AdamW.
 

@@ -26,6 +26,7 @@ def load():
     """{task: {variant: {(lr, tau, wd, clip, norm): [runs]}}}"""
     out = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     for f in sorted(glob.glob(os.path.join(RES, "bench*", "*.json"))):
+        if int(os.path.basename(os.path.dirname(f))[5:]) >= 8: continue      # bench8+ are protocol runs, see confirm()
         d = json.load(open(f)); c = d.get("config")
         if not c: continue
         v = variant(c, os.path.basename(os.path.dirname(f)))
@@ -82,6 +83,45 @@ CODE = {"adamw": "Adam", "sgd": "Sgd", "gaussadamw": "Ga", "noGauss": "Inf", "no
         "noGauss_row_clip": "InfRowClip", "gw_tensor": "Ten", "gw_row": "Row", "gw_row_clip": "Clip"}
 TNAME = {"gpt": "Gpt", "cifar": "Cf", "sst2": "Sst"}
 
+
+
+def confirm():
+    """Pre-registered confirmation (PROTOCOL.md): bench9 seeds 1-3 plus bench10 seeds 4-8, test scored once, settings fixed on held-out
+    data in bench8. Paired over seeds; 95% t interval of the mean difference. 'adv' = how much better GaussW is (positive = better)."""
+    CT = {"gpt": ("val_loss", min, ".3f"), "cifar": ("test_acc", max, ".2f"), "sst2": ("val_acc", max, ".2f")}
+    OPTS = (("gw", "Gw"), ("adamw", "Aw"), ("sgd", "Sg")); out, plots, rows, nseeds = [], [], [], set()
+    for t, (key, better, f) in CT.items():
+        T = TNAME[t]; vals = {o: {} for o, _ in OPTS}
+        for o, _ in OPTS:
+            for b in ("bench9", "bench10"):
+                for fn in glob.glob(os.path.join(RES, b, f"{t}_{o}_s*.json")):
+                    vals[o][json.load(open(fn))["config"]["seed"]] = json.load(open(fn))[key]
+        seeds = sorted(set.intersection(*[set(v) for v in vals.values()]))
+        if not seeds: continue
+        n = len(seeds); nseeds.add(n); out.append(tex(f"Cg{T}N", str(n)))
+        v = {o: [vals[o][s_] for s_ in seeds] for o, _ in OPTS}
+        cell = {}
+        for o, C in OPTS:
+            out += [tex(f"Cg{T}{C}", f"{mean(v[o]):{f}}"), tex(f"Cg{T}{C}Sd", f"{sd(v[o]):{f}}")]
+            cell[o] = f"{mean(v[o]):{f}}{{\scriptsize$\pm${sd(v[o]):{f}}}}"
+        sign = 1 if better is max else -1; row = [{"gpt": "GPT loss $\\downarrow$", "cifar": "CIFAR-10 $\\uparrow$", "sst2": "SST-2 $\\uparrow$"}[t]]
+        row += [cell["gw"], cell["adamw"], cell["sgd"]]
+        for o, C in OPTS[1:]:
+            d = [a - b for a, b in zip(v["gw"], v[o])]; m = mean(d); h = T95.get(n - 1, 2.0) * sd(d) / n ** 0.5
+            out += [tex(f"Cg{T}D{C}", f"${m:+{f}}$"), tex(f"Cg{T}D{C}CI", f"$[{m - h:+{f}}, {m + h:+{f}}]$")]
+            row.append(f"${m:+{f}}$ $[{m - h:+{f}}, {m + h:+{f}}]$")
+            plots.append(f"\\def\\CgPlot{T}{C}{{({sign * m:.4f},{1 if C == 'Aw' else 2}) +- ({h:.4f},0)}}")
+            ex = (m - h > 0) if better is max else (m + h < 0)
+            out.append(tex(f"Cg{T}Ex{C}", "excludes" if (m - h > 0 or m + h < 0) else "includes"))
+        rows.append(" & ".join(row) + " \\\\")
+    out.append("\\newcommand{\\ConfRows}{" + "\n".join(rows) + "}")
+    out.append(tex("CgSeeds", "/".join(str(x) for x in sorted(nseeds))))
+    mf = os.path.join(HERE, "..", "mem_measure.json")
+    if os.path.exists(mf):
+        for r in json.load(open(mf)):
+            T = TNAME[r["task"]]
+            out += [tex(f"Mem{T}Aw", f"{r['adamw_MB']:.1f}"), tex(f"Mem{T}Gw", f"{r['gaussw_MB']:.1f}"), tex(f"Mem{T}Params", f"{r['param_MB']:.1f}")]
+    return out + plots
 
 def main():
     data, out, plots = load(), [], []
@@ -179,6 +219,7 @@ def main():
     bad = sorted({s_[0] for s_, rs in clip.items() if min(r["val_acc"] for r in rs) < 60})
     out.append(tex("SstClipDivLr", " and ".join(sci(x) for x in bad) if bad else "--"))
 
+    out += confirm()
     rows, brows = [], []
     for v, lab, state in ROWS:
         if v not in cells: continue

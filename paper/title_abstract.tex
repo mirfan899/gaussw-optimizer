@@ -1,0 +1,34 @@
+% One-page title and abstract for sharing; numbers come from results.tex (make_results.py), so it follows the paper.
+% Build:  python3 make_results.py && pdflatex title_abstract.tex && cp title_abstract.pdf ../title-and-abstract.pdf
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{times}
+\usepackage{amsmath}
+\input{results}
+\newcommand{\GptTenX}{\GptTen}
+\pagestyle{empty}
+\begin{document}
+\begin{center}
+{\Large\bfseries GaussW: Momentum with Per-Weight Step Sizes\\from the Weight Distribution}\\[1.2em]
+Muhammad Irfan\\Independent Researcher\\\texttt{mirfan.mscs15seecs@seecs.edu.pk}\\
+\texttt{https://github.com/mirfan899/gaussw-optimizer}
+\end{center}
+\vspace{1.5em}
+\begin{center}\textbf{Abstract}\end{center}
+\noindent
+Adaptive optimizers set each weight's step size from a second-moment estimate of its gradient. We study a
+different signal: the weight's own position in its tensor. GaussW keeps a single momentum buffer, normalises the
+momentum to unit root-mean-square per tensor or per row, and multiplies each coordinate's step by a Gaussian of the
+weight's z-score, $\exp(-z^2/2\tau^2)$, applied only to steps that move the weight away from the tensor mean.
+Without the Gaussian, GaussW reduces to normalised momentum SGD, which gives a direct ablation. In exploratory runs whose
+settings were chosen on the reported metric, per-tensor GaussW reaches a validation loss of \GptTen{} on a small
+character-level GPT against \GptAdam{} for AdamW tuned over learning rate and weight decay, and ties it on CIFAR-10
+(\CfTen\% against \CfAdam\%). A confirmation fixed in advance, with settings chosen on held-out data and \CgSeeds{}
+fresh seeds, does not reproduce an advantage over AdamW: the 95\% intervals of the paired difference include zero on all three
+tasks (GPT loss \CgGptDAw, CIFAR-10 \CgCfDAw{} points, SST-2 \CgSstDAw{} points), while GaussW beats SGD with momentum on all three. It
+keeps half of AdamW's optimizer state, which we measure. When training from scratch, removing the Gaussian makes
+GaussW worse at every learning rate tested. GaussW keeps weight distributions close to their initialisation, with smaller maximum z-scores
+and a smaller loss increase under 4-bit quantization. Fine-tuning DistilBERT diverges at AdamW's preferred learning
+rate unless each coordinate's step is capped. All results are from small models with \NSeeds{} seeds (exploratory) or \CgSeeds{} seeds (confirmation); we state where
+the tuning budgets of the methods differ.
+\end{document}

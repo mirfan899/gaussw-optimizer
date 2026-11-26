@@ -208,6 +208,64 @@
 \newcommand{\SstDivOneLr}{$5\cdot10^{-5}$}
 \newcommand{\SstClipAtAdamLr}{89.0}
 \newcommand{\SstClipDivLr}{$10^{-4}$}
+\newcommand{\CgGptN}{3}
+\newcommand{\CgGptGw}{1.677}
+\newcommand{\CgGptGwSd}{0.003}
+\newcommand{\CgGptAw}{1.672}
+\newcommand{\CgGptAwSd}{0.010}
+\newcommand{\CgGptSg}{1.798}
+\newcommand{\CgGptSgSd}{0.004}
+\newcommand{\CgGptDAw}{$+0.005$}
+\newcommand{\CgGptDAwCI}{$[-0.017, +0.028]$}
+\newcommand{\CgGptExAw}{includes}
+\newcommand{\CgGptDSg}{$-0.121$}
+\newcommand{\CgGptDSgCI}{$[-0.140, -0.102]$}
+\newcommand{\CgGptExSg}{excludes}
+\newcommand{\CgCfN}{3}
+\newcommand{\CgCfGw}{87.70}
+\newcommand{\CgCfGwSd}{0.22}
+\newcommand{\CgCfAw}{87.53}
+\newcommand{\CgCfAwSd}{0.20}
+\newcommand{\CgCfSg}{86.47}
+\newcommand{\CgCfSgSd}{0.11}
+\newcommand{\CgCfDAw}{$+0.17$}
+\newcommand{\CgCfDAwCI}{$[-0.26, +0.60]$}
+\newcommand{\CgCfExAw}{includes}
+\newcommand{\CgCfDSg}{$+1.23$}
+\newcommand{\CgCfDSgCI}{$[+0.60, +1.86]$}
+\newcommand{\CgCfExSg}{excludes}
+\newcommand{\CgSstN}{3}
+\newcommand{\CgSstGw}{89.11}
+\newcommand{\CgSstGwSd}{0.20}
+\newcommand{\CgSstAw}{90.21}
+\newcommand{\CgSstAwSd}{0.95}
+\newcommand{\CgSstSg}{87.00}
+\newcommand{\CgSstSgSd}{0.52}
+\newcommand{\CgSstDAw}{$-1.11$}
+\newcommand{\CgSstDAwCI}{$[-3.39, +1.18]$}
+\newcommand{\CgSstExAw}{includes}
+\newcommand{\CgSstDSg}{$+2.10$}
+\newcommand{\CgSstDSgCI}{$[+1.23, +2.97]$}
+\newcommand{\CgSstExSg}{excludes}
+\newcommand{\ConfRows}{GPT loss $\downarrow$ & 1.677{\scriptsize$\pm$0.003} & 1.672{\scriptsize$\pm$0.010} & 1.798{\scriptsize$\pm$0.004} & $+0.005$ $[-0.017, +0.028]$ & $-0.121$ $[-0.140, -0.102]$ \\
+CIFAR-10 $\uparrow$ & 87.70{\scriptsize$\pm$0.22} & 87.53{\scriptsize$\pm$0.20} & 86.47{\scriptsize$\pm$0.11} & $+0.17$ $[-0.26, +0.60]$ & $+1.23$ $[+0.60, +1.86]$ \\
+SST-2 $\uparrow$ & 89.11{\scriptsize$\pm$0.20} & 90.21{\scriptsize$\pm$0.95} & 87.00{\scriptsize$\pm$0.52} & $-1.11$ $[-3.39, +1.18]$ & $+2.10$ $[+1.23, +2.97]$ \\}
+\newcommand{\CgSeeds}{3}
+\newcommand{\MemGptAw}{24.9}
+\newcommand{\MemGptGw}{12.4}
+\newcommand{\MemGptParams}{12.4}
+\newcommand{\MemCfAw}{4.3}
+\newcommand{\MemCfGw}{2.1}
+\newcommand{\MemCfParams}{2.1}
+\newcommand{\MemSstAw}{510.8}
+\newcommand{\MemSstGw}{255.4}
+\newcommand{\MemSstParams}{255.4}
+\def\CgPlotGptAw{(-0.0051,1) +- (0.0225,0)}
+\def\CgPlotGptSg{(0.1211,2) +- (0.0186,0)}
+\def\CgPlotCfAw{(0.1700,1) +- (0.4332,0)}
+\def\CgPlotCfSg{(1.2300,2) +- (0.6344,0)}
+\def\CgPlotSstAw{(-1.1086,1) +- (2.2851,0)}
+\def\CgPlotSstSg{(2.1024,2) +- (0.8704,0)}
 \newcommand{\MainRows}{AdamW & 2 & 1.496{\scriptsize$\pm$0.003} & 87.9{\scriptsize$\pm$0.1} & 90.5{\scriptsize$\pm$0.3} \\
 SGD with momentum & 1 & 1.595{\scriptsize$\pm$0.008} & 86.9{\scriptsize$\pm$0.2} & -- \\
 Gaussian multiplier on AdamW & 2 & 1.451{\scriptsize$\pm$0.003} & 87.3{\scriptsize$\pm$0.3} & 90.7{\scriptsize$\pm$0.6} \\

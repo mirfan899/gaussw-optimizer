@@ -146,6 +146,7 @@ and Muon~\citep{jordan2024muon} take steps under per-layer operator norms. Lion~
 sign of the momentum, which also bounds every coordinate's step by $\eta$. In all of these the step size of a
 coordinate is uniform within its group or depends on the weight's \emph{magnitude} (Fromage, Madam); GaussW's
 multiplier depends on the weight's position relative to its tensor's distribution and on the direction of the step.
+PowerStep~\citep{lu2026powerstep} also keeps a single momentum buffer and applies the signed power $\operatorname{sign}(m)\,|m|^{\beta}$ to it element-wise, so a coordinate's step depends on its momentum magnitude only. FlashOptim~\citep{ortiz2026flashoptim} reduces memory by quantising the optimiser state of AdamW, SGD and Lion instead of removing buffers; this is orthogonal to GaussW, which removes the second moment. In the parts of these papers we read, the step of a weight does not depend on its position in its tensor's distribution.
 \textbf{Weight constraints and outliers.} Weight decay shrinks all weights in proportion to their size and max-norm
 constraints~\citep{srivastava2014dropout} cap each unit's norm. Kurtosis regularisation~\citep{shkolnik2020robust}
 adds a loss term that flattens weight distributions, and outlier-safe pre-training~\citep{park2025outlier} replaces

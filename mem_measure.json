@@ -1,0 +1,29 @@
+[
+ {
+  "task": "gpt",
+  "params": 3258368,
+  "param_MB": 12.43,
+  "adamw_MB": 24.86,
+  "sgd_MB": 12.43,
+  "gaussw_MB": 12.43,
+  "gaussw_row_MB": 12.43
+ },
+ {
+  "task": "cifar",
+  "params": 559178,
+  "param_MB": 2.13,
+  "adamw_MB": 4.266,
+  "sgd_MB": 2.133,
+  "gaussw_MB": 2.133,
+  "gaussw_row_MB": 2.133
+ },
+ {
+  "task": "sst2",
+  "params": 66955010,
+  "param_MB": 255.41,
+  "adamw_MB": 510.827,
+  "sgd_MB": 255.413,
+  "gaussw_MB": 255.413,
+  "gaussw_row_MB": 255.413
+ }
+]

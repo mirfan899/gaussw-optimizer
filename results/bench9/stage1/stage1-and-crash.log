@@ -1,0 +1,58 @@
+[{"stream_name":"stderr","time":7.614948812,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":7.6150051560000005,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":7.61501673,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":7.61501977,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":8.195771069,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.195800581,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.195805146,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.195808742,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":9.337105316,"data":"internet ok\n"}
+,{"stream_name":"stdout","time":9.358773108,"data":"Writing gaussw/__init__.py\n"}
+,{"stream_name":"stdout","time":9.374151227,"data":"Writing gaussw/optimizer.py\n"}
+,{"stream_name":"stdout","time":9.389608067,"data":"Writing bench.py\n"}
+,{"stream_name":"stdout","time":9.401937949,"data":"Writing tests/test_gaussw.py\n"}
+,{"stream_name":"stdout","time":26.364124892,"data":".............                                                            [100%]\n"}
+,{"stream_name":"stdout","time":26.364165835,"data":"13 passed in 12.43s\n"}
+,{"stream_name":"stdout","time":26.364170933,"data":"\n"}
+,{"stream_name":"stdout","time":506.570390358,"data":"gpt_sgdgrid_lr0.1_s0 {\"tune_loss\": 1.9939300060272216, \"val_loss\": 2.034632487297058, \"kurtosis_mean\": -0.8713229123283835, \"kurtosis_max\": 0.6435959339141846, \"max_abs_z\": 6.587718486785889, \"val_loss_w4\": 2.0544575834274292, \"seconds\": 477.6055269241333}\n"}
+,{"stream_name":"stdout","time":988.830691953,"data":"gpt_sgdgrid_lr0.3_s0 {\"tune_loss\": 1.5477252078056336, \"val_loss\": 1.8043603277206421, \"kurtosis_mean\": -0.35745997989878936, \"kurtosis_max\": 0.6086325645446777, \"max_abs_z\": 8.978281021118164, \"val_loss_w4\": 1.836874976158142, \"seconds\": 479.7050590515137}\n"}
+,{"stream_name":"stdout","time":1471.849373281,"data":"gpt_sgdgrid_lr1.0_s0 {\"tune_loss\": 1.555335946083069, \"val_loss\": 1.8982004618644714, \"kurtosis_mean\": 0.3139074269463034, \"kurtosis_max\": 3.423396110534668, \"max_abs_z\": 19.709205627441406, \"val_loss_w4\": 1.9322950005531312, \"seconds\": 480.46820878982544}\n"}
+,{"stream_name":"stdout","time":4348.365207562,"data":"cifar_sgdgrid_lr0.03_s0 {\"tune_acc\": 83.16, \"test_acc\": 82.62, \"kurtosis_mean\": -0.331531286239624, \"kurtosis_max\": 0.22752118110656738, \"max_abs_z\": 5.726175785064697, \"seconds\": 2872.6877217292786}\n"}
+,{"stream_name":"stdout","time":4510.961265874,"data":"cifar_sgdgrid_lr0.1_s0 {\"tune_acc\": 85.54, \"test_acc\": 84.48, \"kurtosis_mean\": 0.5332347551981608, \"kurtosis_max\": 2.3231801986694336, \"max_abs_z\": 8.277801513671875, \"seconds\": 159.8159146308899}\n"}
+,{"stream_name":"stdout","time":4672.111003109,"data":"cifar_sgdgrid_lr0.3_s0 {\"tune_acc\": 87.5, \"test_acc\": 86.77, \"kurtosis_mean\": 2.0601532061894736, \"kurtosis_max\": 5.760175704956055, \"max_abs_z\": 11.083998680114746, \"seconds\": 158.62339544296265}\n"}
+,{"stream_name":"stdout","time":5160.185470158,"data":"sst2_sgdgrid_lr0.003_s0 {\"tune_acc\": 89.35, \"val_acc\": 86.46788990825688, \"kurtosis_mean\": 36.89923013511457, \"kurtosis_max\": 1060.0872802734375, \"max_abs_z\": 222.26576232910156, \"seconds\": 484.74045586586}\n"}
+,{"stream_name":"stdout","time":5624.43882675,"data":"sst2_sgdgrid_lr0.01_s0 {\"tune_acc\": 87.95, \"val_acc\": 81.07798165137615, \"kurtosis_mean\": 36.880193522101955, \"kurtosis_max\": 1059.365966796875, \"max_abs_z\": 222.22767639160156, \"seconds\": 461.08027029037476}\n"}
+,{"stream_name":"stdout","time":6087.840169401,"data":"sst2_sgdgrid_lr0.03_s0 {\"tune_acc\": 87.5, \"val_acc\": 82.56880733944953, \"kurtosis_mean\": 36.82991510943363, \"kurtosis_max\": 1045.2366943359375, \"max_abs_z\": 221.47584533691406, \"seconds\": 460.2425026893616}\n"}
+,{"stream_name":"stdout","time":6547.693400508,"data":"sst2_sgdgrid_lr0.1_s0 {\"tune_acc\": 56.5, \"val_acc\": 50.91743119266055, \"kurtosis_mean\": 799.0082238849841, \"kurtosis_max\": 24041.962890625, \"max_abs_z\": 281.33453369140625, \"seconds\": 456.7381422519684}\n"}
+,{"stream_name":"stderr","time":6547.940975456,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stderr","time":6547.941860883,"data":"  File \"\u003cstring\u003e\", line 1, in \u003cmodule\u003e\n"}
+,{"stream_name":"stderr","time":6547.94187533,"data":"    import sys;import papermill as pm;pm.execute_notebook(\"__notebook__.ipynb\",\"__notebook__.ipynb\",progress_bar=False,log_output=True,stdout_file=sys.stdout,stderr_file=sys.stderr,allow_errors=False,timeout=43200)\n"}
+,{"stream_name":"stderr","time":6547.941882699,"data":"                                      ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":6547.941888831,"data":"  File \"/usr/local/lib/python3.13/dist-packages/papermill/execute.py\", line 131, in execute_notebook\n"}
+,{"stream_name":"stderr","time":6547.941894684,"data":"    raise_for_execution_errors(nb, output_path)\n"}
+,{"stream_name":"stderr","time":6547.941899713,"data":"    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stderr","time":6547.941905028,"data":"  File \"/usr/local/lib/python3.13/dist-packages/papermill/execute.py\", line 251, in raise_for_execution_errors\n"}
+,{"stream_name":"stderr","time":6547.941910899,"data":"    raise error\n"}
+,{"stream_name":"stderr","time":6547.941915331,"data":"papermill.exceptions.PapermillExecutionError: \n"}
+,{"stream_name":"stderr","time":6547.941919804,"data":"---------------------------------------------------------------------------\n"}
+,{"stream_name":"stderr","time":6547.941924298,"data":"Exception encountered at \"In [10]\":\n"}
+,{"stream_name":"stderr","time":6547.941928899,"data":"---------------------------------------------------------------------------\n"}
+,{"stream_name":"stderr","time":6547.941933479,"data":"NameError                                 Traceback (most recent call last)\n"}
+,{"stream_name":"stderr","time":6547.941939919,"data":"/tmp/ipykernel_23/293862738.py in \u003ccell line: 0\u003e()\n"}
+,{"stream_name":"stderr","time":6547.941948548,"data":"      1 # stage 1b: choose SGD lr per task by the held-out metric; tie -\u003e lower lr; seeds 1-3 follow\n"}
+,{"stream_name":"stderr","time":6547.941952466,"data":"----\u003e 2 META = {\"tasks\": {\"gpt\": {\"common\": \"--task gpt --batch 64 --steps 3000 --epochs 15 --floor 0 --mode outward\", \"m\": \"tune_loss\", \"lo\": true, \"wd\": 0.0, \"lrs\": [0.1, 0.3, 1.0]}, \"cifar\": {\"common\": \"--task cifar --batch 256 --steps 1960 --epochs 10 --floor 0 --mode outward\", \"m\": \"tune_acc\", \"lo\": false, \"wd\": 0.0005, \"lrs\": [0.03, 0.1, 0.3]}, \"sst2\": {\"common\": \"--task sst2 --batch 32 --steps 2105 --epochs 1 --floor 0 --mode outward\", \"m\": \"tune_acc\", \"lo\": false, \"wd\": 0.01, \"lrs\": [0.003, 0.01, 0.03, 0.1]}}}\n"}
+,{"stream_name":"stderr","time":6547.941962938,"data":"      3 SGDRUNS = []\n"}
+,{"stream_name":"stderr","time":6547.941965995,"data":"      4 for t, m in META[\"tasks\"].items():\n"}
+,{"stream_name":"stderr","time":6547.941977567,"data":"      5     best = None\n"}
+,{"stream_name":"stderr","time":6547.941980071,"data":"\n"}
+,{"stream_name":"stderr","time":6547.941982359,"data":"NameError: name 'true' is not defined\n"}
+,{"stream_name":"stderr","time":6547.941984838,"data":"\n"}
+,{"stream_name":"stderr","time":6550.082173293,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":6550.082203351,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":6550.214940865,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":6550.21496679,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":6550.954022946,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":6551.03572313,"data":"[NbConvertApp] Writing 56255 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":6553.587749226,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":6554.201253945,"data":"[NbConvertApp] Writing 482050 bytes to __results__.html\n"}
+]

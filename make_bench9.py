@@ -75,18 +75,12 @@ cells.append(code('''import subprocess, json
 def run(name, args):
     r = subprocess.run(f"python bench.py {args} --out {name}.json", shell=True, capture_output=True, text=True)
     print(name, r.stdout.strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else "FAILED" + chr(10) + r.stderr[-1500:], flush=True)'''))
-cells.append(code("# bench9 stage 1: SGD lr grid, seed 0, held-out metric only (rule in PROTOCOL.md)\nSGD_GRID = " + json.dumps(sgd_grid, indent=1) + "\nfor name, args in SGD_GRID:\n    run(name, args)"))
-cells.append(code("# stage 1b: choose SGD lr per task by the held-out metric; tie -> lower lr; seeds 1-3 follow\nMETA = " + json.dumps(meta_json) + '''
-SGDRUNS = []
-for t, m in META["tasks"].items():
-    best = None
-    for lr in m["lrs"]:
-        v = json.load(open(f"{t}_sgdgrid_lr{lr}_s0.json"))[m["m"]]
-        if best is None or (v < best[0] if m["lo"] else v > best[0]): best = (v, lr)
-    print("SGD", t, "best lr", best[1], "held-out", best[0], "(edge of grid)" if best[1] in (m["lrs"][0], m["lrs"][-1]) else "")
-    for s in (1, 2, 3):
-        a = m["common"] + f" --opt sgd --seed {s} --holdout --lr {best[1]!r} --wd {float(m['wd'])!r}"
-        SGDRUNS.append((f"{t}_sgd_s{s}", a))'''))
+SGD_CHOSEN = {"gpt": (0.3, 0.0), "cifar": (0.3, 5e-4), "sst2": (0.003, 0.01)}   # best held-out lr from the stage-1 grid of kernel version 1 (see PROTOCOL.md)
+sgd_runs = []
+for t, (lr, wd) in SGD_CHOSEN.items():
+    for s_ in (1, 2, 3):
+        sgd_runs.append((f"{t}_sgd_s{s_}", cmd(t, "sgd", dict(lr=lr, wd=wd), "", s_)))
+cells.append(code("# bench9 stage 2: SGD lr fixed by the stage-1 held-out grid (version 1 of this kernel; edge of grid for cifar and sst2)\nSGDRUNS = " + json.dumps(sgd_runs, indent=1)))
 cells.append(code("# bench9 stage 2: confirmation, seeds 1-3 (fresh), test scored once per run\nRUNS = " + json.dumps(runs, indent=1) + "\nfor name, args in RUNS + SGDRUNS:\n    run(name, args)"))
 cells.append(code("!rm -rf data; ls *.json | wc -l"))
 nb = {"cells": cells, "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}}, "nbformat": 4, "nbformat_minor": 4}

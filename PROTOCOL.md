@@ -39,3 +39,8 @@ Two points the earlier text left open, now fixed:
 GaussW and AdamW per task = best held-out setting among the allowed bench8 runs (bench9_selection.json, produced by make_bench9.py from the bench8 JSON files). SGD was not tuned in bench8, so bench9 stage 1 runs an SGD lr grid (seed 0, --holdout, wd fixed: gpt 0, cifar 5e-4, sst2 0.01; lr gpt {0.1,0.3,1}, cifar {0.03,0.1,0.3}, sst2 {3e-3,1e-2,3e-2,1e-1}) and picks the best held-out lr (tie -> lower lr) before seeds 1-3. If the best lr is at an edge of the grid it is reported as such.
 bench9 runs use --holdout (same data as bench8, test scored once), seeds 1, 2, 3.
 Caveats to report: GaussW had 11 variants and AdamW 7 in bench8; selection used a single seed.
+
+## bench9 run log (2026-11-26)
+- Kernel version 1 (tauqueerdanish/gaussw-bench9) ran the SGD lr grid (stage 1, seed 0, --holdout) and then crashed in the cell that selects the SGD lr (a Python bug: a JSON "true" pasted into code). No seed 1-3 run was started.
+- The stage-1 held-out results (results/bench9/stage1) picked by the rule above: GPT lr 0.3 (interior), CIFAR-10 lr 0.3 (UPPER EDGE of the grid 0.03/0.1/0.3), SST-2 lr 0.003 (LOWER EDGE of the grid 0.003/0.01/0.03/0.1). SGD may be under-tuned on CIFAR-10 and SST-2; report this.
+- The weekly GPU quota of the tauqueerdanish account ran out, so the confirmation runs (GaussW and AdamW at the bench8 choices, SGD at the lr above, seeds 1-3, 27 runs) run as mirfan899/gaussw-bench9. The notebook no longer has a stage 1 (make_bench9.py updated). Nothing else changed: no test number was used to choose a setting.

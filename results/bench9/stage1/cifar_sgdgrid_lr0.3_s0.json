@@ -1,0 +1,72 @@
+{
+ "tune_acc": 87.5,
+ "test_acc": 86.77,
+ "curve": [
+  [
+   1,
+   53.18
+  ],
+  [
+   2,
+   57.56
+  ],
+  [
+   3,
+   62.34
+  ],
+  [
+   4,
+   69.92
+  ],
+  [
+   5,
+   75.32
+  ],
+  [
+   6,
+   79.08
+  ],
+  [
+   7,
+   83.32
+  ],
+  [
+   8,
+   84.88
+  ],
+  [
+   9,
+   87.2
+  ],
+  [
+   10,
+   87.5
+  ]
+ ],
+ "kurtosis_mean": 2.0601532061894736,
+ "kurtosis_max": 5.760175704956055,
+ "max_abs_z": 11.083998680114746,
+ "config": {
+  "task": "cifar",
+  "opt": "sgd",
+  "lr": 0.3,
+  "wd": 0.0005,
+  "tau": 2.0,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": false,
+  "holdout": true,
+  "stat_beta": 0.0,
+  "no_gauss_bias": false,
+  "per_row": false,
+  "norm": "tensor",
+  "clip": null,
+  "beta2": 0.999,
+  "steps": 1760,
+  "epochs": 10,
+  "batch": 256,
+  "seed": 0,
+  "out": "cifar_sgdgrid_lr0.3_s0.json"
+ },
+ "seconds": 158.62339544296265
+}

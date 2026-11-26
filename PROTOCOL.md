@@ -53,3 +53,12 @@ bench9 (seeds 1-3, test scored once): the 95% CI of GaussW minus AdamW includes 
   Built by make_bench10.py (kernel mirfan899/gaussw-bench10, two GPU queues). No setting is changed after seeing bench9.
 - The final analysis POOLS seeds 1-8 whatever bench10 shows (no stopping on the outcome). The claims rules above apply unchanged.
 - Optimizer-state memory is measured with mem_measure.py (bytes of per-parameter optimizer tensors after one step).
+
+## bench11: ablation without the Gaussian (added 2026-11-26, before any bench11 run)
+Tests the paper's central mechanism claim under the confirmation protocol. For each task, the GaussW setting chosen in bench9
+(bench9_selection.json, per-row normalisation) is run with tau = infinity (no Gaussian; per-row normalised momentum SGD), the only change,
+at seeds 1-8 (--holdout, test scored once), built by make_bench11.py (kernel mirfan899/gaussw-bench11, 24 runs).
+- Analysis: paired over seeds with the GaussW runs of bench9 (seeds 1-3) and bench10 (seeds 4-8); mean difference GaussW minus
+  no-Gaussian with its 95% t-interval, per task.
+- Allowed claim: "the Gaussian multiplier improves normalised momentum on task T" only if that interval excludes 0 in the favourable direction.
+  If it includes 0 on a task, the paper says the exploratory ablation (every learning rate tested) is not confirmed there.

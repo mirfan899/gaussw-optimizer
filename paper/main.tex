@@ -49,9 +49,10 @@ the tuning budgets of the methods differ.
 \section{Introduction}
 Adam and AdamW~\citep{kingma2015adam,loshchilov2019decoupled} give every coordinate its own step size from a running
 estimate of the squared gradient. This costs a second state buffer as large as the model, and the step a weight
-receives does not depend on the weight's value. Weights that drift far from the rest of their tensor are a known
-obstacle to low-bit quantization~\citep{dettmers2022llmint8,bondarenko2023quantizable}, and Adam's per-coordinate
-scaling has been identified as one of their causes~\citep{park2025outlier}.
+receives does not depend on the weight's value. Outlier features, activations far larger than the rest of their
+channel, are a known obstacle to low-bit quantization~\citep{dettmers2022llmint8,bondarenko2023quantizable}, and adaptive
+per-coordinate gradient scaling as in Adam has been linked to their emergence~\citep{park2025outlier}. GaussW acts on the
+weights themselves, damping steps that move a weight outward.
 
 Many optimizers already reduce Adam's state, either by sharing second-moment statistics across blocks of parameters
 (Adafactor, SM3, NovoGrad, Adam-mini) or by dropping them and normalising the update per layer or per neuron (LARS,
@@ -359,6 +360,7 @@ method was allowed only if the 95\% interval of the paired difference excludes z
   difference favours GaussW.}
   \label{tab:confirm}
   \small
+  \setlength{\tabcolsep}{2.5pt}
   \begin{tabular}{lccccc}
     \toprule
     Task & GaussW & AdamW & SGD & GaussW $-$ AdamW & GaussW $-$ SGD \\

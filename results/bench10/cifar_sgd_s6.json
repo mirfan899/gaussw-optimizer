@@ -1,0 +1,72 @@
+{
+ "tune_acc": 86.46,
+ "test_acc": 86.53,
+ "curve": [
+  [
+   1,
+   44.96
+  ],
+  [
+   2,
+   59.48
+  ],
+  [
+   3,
+   65.34
+  ],
+  [
+   4,
+   68.66
+  ],
+  [
+   5,
+   73.44
+  ],
+  [
+   6,
+   73.74
+  ],
+  [
+   7,
+   82.12
+  ],
+  [
+   8,
+   83.88
+  ],
+  [
+   9,
+   86.14
+  ],
+  [
+   10,
+   86.46
+  ]
+ ],
+ "kurtosis_mean": 1.7434325615564983,
+ "kurtosis_max": 5.721470832824707,
+ "max_abs_z": 10.418818473815918,
+ "config": {
+  "task": "cifar",
+  "opt": "sgd",
+  "lr": 0.3,
+  "wd": 0.0005,
+  "tau": 2.0,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": false,
+  "holdout": true,
+  "stat_beta": 0.0,
+  "no_gauss_bias": false,
+  "per_row": false,
+  "norm": "tensor",
+  "clip": null,
+  "beta2": 0.999,
+  "steps": 1760,
+  "epochs": 10,
+  "batch": 256,
+  "seed": 6,
+  "out": "/kaggle/working/cifar_sgd_s6.json"
+ },
+ "seconds": 137.76691150665283
+}

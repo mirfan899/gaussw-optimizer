@@ -62,3 +62,10 @@ at seeds 1-8 (--holdout, test scored once), built by make_bench11.py (kernel mir
   no-Gaussian with its 95% t-interval, per task.
 - Allowed claim: "the Gaussian multiplier improves normalised momentum on task T" only if that interval excludes 0 in the favourable direction.
   If it includes 0 on a task, the paper says the exploratory ablation (every learning rate tested) is not confirmed there.
+
+## bench10 and bench11 results (2026-11-30)
+Ran as tauqueerdanish/gaussw-bench10 and mirfan899/gaussw-bench11 (Kaggle queued them ~16 h; identical copies on
+muzammalhassan1 also ran and agree within GPU nondeterminism, max 0.9 points; not used). Pooled seeds 1-8:
+- GaussW - AdamW: GPT +0.001 [-0.013, +0.015]; CIFAR-10 +0.01 [-0.23, +0.25]; SST-2 -0.67 [-1.52, +0.17]. No claim of beating AdamW.
+- GaussW - SGD excludes 0 on all three (GaussW better).
+- GaussW - no-Gaussian: GPT -1.246 [-1.333, -1.159], CIFAR-10 +0.79 [+0.43, +1.16] (GaussW better), SST-2 +0.13 [-0.81, +1.06].

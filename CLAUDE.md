@@ -42,3 +42,7 @@ AdamW tuned on the same learning-rate grid; take numbers only from result JSONs;
   CIs exclude 0 ([-0.069,-0.034], [-0.065,-0.042]) and CIFAR per-row/cap CIs exclude 0 (+0.2..+0.8, under 1 point, smaller grid).
   The planned 55-run bench7 (~/personal/kaggle/gaussw-bench7) is NOT run; if run, drop its seed-2-at-best runs or put the
   rest in results/bench8+ so seed 2 is not counted twice.
+
+## bench10/bench11 (2026-11-30): pre-registered confirmation complete
+8 seeds: GaussW ties AdamW (CIs include 0, narrow on GPT/CIFAR), beats SGD on all three; removing the Gaussian hurts on
+GPT and CIFAR-10, not SST-2. In paper sec:confirm (macros CgSeeds=8, Cg*DNg*). See PROTOCOL.md. No experiments outstanding.

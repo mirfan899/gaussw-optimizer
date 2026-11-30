@@ -114,6 +114,16 @@ def confirm():
             ex = (m - h > 0) if better is max else (m + h < 0)
             out.append(tex(f"Cg{T}Ex{C}", "excludes" if (m - h > 0 or m + h < 0) else "includes"))
         rows.append(" & ".join(row) + " \\\\")
+        # pre-registered ablation (bench11): GaussW at its chosen setting with tau = infinity, seeds 1-8
+        ng = {json.load(open(fn))["config"]["seed"]: json.load(open(fn))[key]
+              for fn in glob.glob(os.path.join(RES, "bench11", f"{t}_nogauss_s*.json"))}
+        sn = sorted(set(ng) & set(vals["gw"]))
+        if len(sn) > 1:
+            d = [vals["gw"][x] - ng[x] for x in sn]; m = mean(d); h = T95.get(len(d) - 1, 2.0) * sd(d) / len(d) ** 0.5
+            out += [tex(f"Cg{T}Ng", f"{mean([ng[x] for x in sn]):{f}}"), tex(f"Cg{T}DNg", f"${m:+{f}}$"),
+                    tex(f"Cg{T}DNgCI", f"$[{m - h:+{f}}, {m + h:+{f}}]$"),
+                    tex(f"Cg{T}ExNg", "excludes" if (m - h > 0 or m + h < 0) else "includes")]
+            if t == "gpt": out.append(tex("CgNgN", str(len(sn))))
     out.append("\\newcommand{\\ConfRows}{" + "\n".join(rows) + "}")
     out.append(tex("CgSeeds", "/".join(str(x) for x in sorted(nseeds))))
     mf = os.path.join(HERE, "..", "mem_measure.json")

@@ -1,0 +1,29 @@
+# Ideas to Improve GaussW Results
+
+## 1. Low-hanging wins already supported (or half-tested) in gaussw/optimizer.py
+- Combine `norm="row"` with `no_gauss_bias=True` (skip Gaussian damping on <2D tensors):
+  - In `results/bench8`, `--no_gauss_bias` beat the GaussW base on GPT (`tune_loss` 1.4265 / `val_loss` 1.6704 vs 1.4396 / 1.6814), CIFAR-10 (`tune_acc` 87.56 vs 87.44), and SST-2 `val_acc` (87.84 vs 87.27), but `PROTOCOL.md` only allowed one variant into `bench9`, so `norm="row"` ran with Gaussian damping on biases and norms.
+  - 1D bias and LayerNorm/BatchNorm parameters are initialized to constants (0 or 1) and are meant to shift away from their mean; skipping Gaussian damping on `p.dim() < 2` is cleaner as a default.
+- Test `normalize=True` and `per_row=True` on standalone `GaussW`:
+  - `normalize=True` (`s = s / s.mean()`) was only tested on `GaussAdamW` (`bench1`-`bench2`), 0 times on standalone `GaussW`. Rescaling `s` to mean 1 preserves the effective LR as weights spread out.
+  - `per_row=True` (per-row mean/std for `z`) and `floor > 0` were tested 0 times anywhere. On pretrained models with heavy-tailed outliers (e.g., DistilBERT kurtosis ~39.6, max|z| ~226.5), `per_row=True` prevents a few outlier rows from inflating tensor-wide `std` and disabling damping on all other rows.
+
+## 2. Algorithmic upgrades to fix fine-tuning and beat AdamW
+- Replace hard `clip` with factored row+column RMS scaling or smooth saturation:
+  - With `norm="row"`, a single spiky coordinate in a width-3072 MLP row can still jump by `sqrt(3072) * lr` (~55 * lr). Hard `clamp(-c, c)` fixes divergence on SST-2 (90.8 vs 89.8 uncapped) but adds a task-specific knob (c=1 vs c=3) and shrinks effective RMS below 1.
+  - Options to test:
+    1. Smooth trust-region map `c * tanh(d / c)` instead of hard clamp, or normalising gradients *before* momentum (`m = beta*m + (1-beta)*(g / RMS(g))`) so single spiky batches do not hijack `m`.
+    2. Factored row + column second-moment scaling (Adafactor-style, O(p+q) memory vs O(pq) for Adam's `v`) combined with GaussW's outward Gaussian multiplier, giving per-coordinate step bounds near +-lr on fine-tuning at negligible extra memory.
+- Make `tau` less brittle (`tau` schedule or `floor > 0`):
+  - In `bench8` on GPT, `tau` was very sharp (`tau=0.5` -> 1.897, `tau=1.0` -> 1.440, `tau=2.0` -> 2.097).
+  - At uniform init (`max|z| = sqrt(3) ~ 1.73`), a small `tau` heavily damps boundary weights from step 0. Annealing `tau` down from large/`inf` during warmup toward `[1, 2]`, or adding a small `floor` (0.05-0.1), can protect early feature learning while controlling late outliers.
+- Robust dispersion scale (MAD) for pretrained fine-tuning:
+  - Pretrained models start with extreme outliers (`max|z| ~ 226` in DistilBERT), which inflates `std` so normal weights have `|z| << 1` and `g_tau(z) ~ 1` everywhere. Using `1.4826 * median(|w - median(w)|)` (or per-row MAD) keeps `z` sensitive without storing initial weights.
+
+## 3. Better benchmark signal (avoid overfitting confounding optimisation)
+- Log `train_loss` alongside `val_loss` on GPT.
+- Evaluate on a non-overfitting regime (e.g., 1-pass token budget on TinyStories/OpenWebText, or 50-100 epoch ResNet-18 on CIFAR-10/100) so genuine optimisation speedups can be separated from implicit regularisation.
+
+## Next prototype experiments to run
+- (a) `norm="row"` + `no_gauss_bias=True` + `normalize=True` + `c * tanh(d / c)` (or pre-momentum RMS normalisation).
+- (b) `GaussW` with factored row+column O(p+q) second-moment normalisation on SST-2 and a non-overfitting LM.

@@ -32,20 +32,24 @@ def _rows(w, per_row):
 def gaussian_scale(w, step, tau, floor=0.0, mode="outward", normalize=False, per_row=False, mu=None, sd=None):
     """Multiplier for the step `step` (the change about to be added to w), same shape as w.
     mu, sd: statistics to use (e.g. running averages); default = mean and std of w right now."""
+    if mode not in ("outward", "both"):
+        raise ValueError(f"mode must be 'outward' or 'both', got {mode!r}")
     if math.isinf(tau) or w.numel() < 2:
         return torch.ones_like(w)
     x = _rows(w, per_row)
     if mu is None:
         mu, sd = x.mean(1, keepdim=True), x.std(1, keepdim=True)
-    d = x - mu
-    z = d / sd.clamp_min(1e-12)                           # constant tensor (e.g. zero-init bias): z = 0, s = 1
-    s = floor + (1 - floor) * torch.exp(-0.5 * (z / tau) ** 2)
+    diff = x - mu
     if mode == "outward":
-        s = torch.where(step.reshape_as(x) * d > 0, s, torch.ones_like(s))
-    elif mode != "both":
-        raise ValueError(f"mode must be 'outward' or 'both', got {mode!r}")
+        # Compute the inward mask before mutating `diff` in-place into z and then s.
+        inward = step.reshape_as(x).mul(diff) <= 0
+    s = diff.div_(sd.clamp_min(1e-12)).div_(tau).pow_(2).mul_(-0.5).exp_()  # constant tensor: z = 0, s = 1
+    if floor:
+        s.mul_(1 - floor).add_(floor)
+    if mode == "outward":
+        s.masked_fill_(inward, 1.0)
     if normalize:
-        s = s / s.mean(1, keepdim=True)
+        s.div_(s.mean(1, keepdim=True))
     return s.reshape_as(w)
 
 
@@ -94,11 +98,12 @@ class GaussAdamW(torch.optim.Optimizer):
                 t = st["step"]
                 st["m"].lerp_(p.grad, 1 - b1)
                 st["v"].mul_(b2).addcmul_(p.grad, p.grad, value=1 - b2)
-                upd = (st["m"] / (1 - b1 ** t)) / ((st["v"] / (1 - b2 ** t)).sqrt() + g["eps"])
-                upd.mul_(gaussian_scale(p, -upd, g["tau"], g["floor"], g["mode"], g["normalize"], g["per_row"],
+                upd = (st["m"] / (1 - b1 ** t)).div_((st["v"] / (1 - b2 ** t)).sqrt_().add_(g["eps"]))
+                upd.neg_()
+                upd.mul_(gaussian_scale(p, upd, g["tau"], g["floor"], g["mode"], g["normalize"], g["per_row"],
                                         *running_stats(p, st, g)))
                 p.mul_(1 - g["lr"] * g["weight_decay"])
-                p.add_(upd, alpha=-g["lr"])
+                p.add_(upd, alpha=g["lr"])
         return loss
 
 
@@ -138,15 +143,19 @@ class GaussW(torch.optim.Optimizer):
                     st["step"], st["m"] = 0, torch.zeros_like(p)
                 st["step"] += 1
                 st["m"].lerp_(p.grad, 1 - g["beta"])
-                d = st["m"] / (1 - g["beta"] ** st["step"])
+                d = st["m"].div(1 - g["beta"] ** st["step"])
                 if g["norm"] == "row" and d.dim() > 1:              # unit RMS per row
-                    d = d / (d.pow(2).mean(dim=tuple(range(1, d.dim())), keepdim=True).sqrt() + g["eps"])
+                    dims = tuple(range(1, d.dim()))
+                    rms = torch.linalg.vector_norm(d, dim=dims, keepdim=True).div_(math.sqrt(d.numel() // d.shape[0]))
+                    d.div_(rms.add_(g["eps"]))
                 else:                                                # unit RMS per tensor
-                    d = d / (d.pow(2).mean().sqrt() + g["eps"])
+                    rms = torch.linalg.vector_norm(d).div_(math.sqrt(d.numel()))
+                    d.div_(rms.add_(g["eps"]))
                 if g["clip"] is not None:                            # per-weight trust bound: |step| <= clip * lr
-                    d = d.clamp(-g["clip"], g["clip"])
-                d.mul_(gaussian_scale(p, -d, g["tau"], g["floor"], g["mode"], g["normalize"], g["per_row"],
+                    d.clamp_(-g["clip"], g["clip"])
+                d.neg_()
+                d.mul_(gaussian_scale(p, d, g["tau"], g["floor"], g["mode"], g["normalize"], g["per_row"],
                                       *running_stats(p, st, g)))
                 p.mul_(1 - g["lr"] * g["weight_decay"])
-                p.add_(d, alpha=-g["lr"])
+                p.add_(d, alpha=g["lr"])
         return loss

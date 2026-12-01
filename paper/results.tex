@@ -211,10 +211,17 @@
 \newcommand{\CgGptN}{8}
 \newcommand{\CgGptGw}{1.679}
 \newcommand{\CgGptGwSd}{0.010}
+\newcommand{\CgGptGwLr}{$10^{-3}$}
+\newcommand{\CgGptGwWd}{0.1}
+\newcommand{\CgGptGwTau}{1}
 \newcommand{\CgGptAw}{1.678}
 \newcommand{\CgGptAwSd}{0.014}
+\newcommand{\CgGptAwLr}{$10^{-3}$}
+\newcommand{\CgGptAwWd}{3}
 \newcommand{\CgGptSg}{1.796}
 \newcommand{\CgGptSgSd}{0.010}
+\newcommand{\CgGptSgLr}{$3\cdot10^{-1}$}
+\newcommand{\CgGptSgWd}{0}
 \newcommand{\CgGptDAw}{$+0.001$}
 \newcommand{\CgGptDAwCI}{$[-0.013, +0.015]$}
 \newcommand{\CgGptExAw}{includes}
@@ -226,13 +233,40 @@
 \newcommand{\CgGptDNgCI}{$[-1.333, -1.159]$}
 \newcommand{\CgGptExNg}{excludes}
 \newcommand{\CgNgN}{8}
+\newcommand{\CgGptQGwKurt}{$-1.17$}
+\newcommand{\CgGptQGwZ}{4.5}
+\newcommand{\CgQGwGap}{0.007}
+\newcommand{\CgQGwKurt}{$-1.17$}
+\newcommand{\CgQGwZ}{4.5}
+\newcommand{\CgGptQAwKurt}{$2.78$}
+\newcommand{\CgGptQAwZ}{14.8}
+\newcommand{\CgQAwGap}{0.031}
+\newcommand{\CgQAwKurt}{$2.78$}
+\newcommand{\CgQAwZ}{14.8}
+\newcommand{\CgGptQSgKurt}{$-0.38$}
+\newcommand{\CgGptQSgZ}{8.6}
+\newcommand{\CgQSgGap}{0.031}
+\newcommand{\CgQSgKurt}{$-0.38$}
+\newcommand{\CgQSgZ}{8.6}
+\newcommand{\CgGptQNgKurt}{$2.29$}
+\newcommand{\CgGptQNgZ}{30.1}
+\newcommand{\CgQNgGap}{0.076}
+\newcommand{\CgQNgKurt}{$2.29$}
+\newcommand{\CgQNgZ}{30.1}
 \newcommand{\CgCfN}{8}
 \newcommand{\CgCfGw}{87.78}
 \newcommand{\CgCfGwSd}{0.26}
+\newcommand{\CgCfGwLr}{$10^{-2}$}
+\newcommand{\CgCfGwWd}{0.05}
+\newcommand{\CgCfGwTau}{2}
 \newcommand{\CgCfAw}{87.77}
 \newcommand{\CgCfAwSd}{0.27}
+\newcommand{\CgCfAwLr}{$6\cdot10^{-2}$}
+\newcommand{\CgCfAwWd}{0.05}
 \newcommand{\CgCfSg}{86.44}
 \newcommand{\CgCfSgSd}{0.17}
+\newcommand{\CgCfSgLr}{$3\cdot10^{-1}$}
+\newcommand{\CgCfSgWd}{0.0005}
 \newcommand{\CgCfDAw}{$+0.01$}
 \newcommand{\CgCfDAwCI}{$[-0.23, +0.25]$}
 \newcommand{\CgCfExAw}{includes}
@@ -246,10 +280,17 @@
 \newcommand{\CgSstN}{8}
 \newcommand{\CgSstGw}{89.81}
 \newcommand{\CgSstGwSd}{0.74}
+\newcommand{\CgSstGwLr}{$2\cdot10^{-5}$}
+\newcommand{\CgSstGwWd}{0.01}
+\newcommand{\CgSstGwTau}{2}
 \newcommand{\CgSstAw}{90.48}
 \newcommand{\CgSstAwSd}{0.72}
+\newcommand{\CgSstAwLr}{$5\cdot10^{-5}$}
+\newcommand{\CgSstAwWd}{0.03}
 \newcommand{\CgSstSg}{86.98}
 \newcommand{\CgSstSgSd}{0.48}
+\newcommand{\CgSstSgLr}{$3\cdot10^{-3}$}
+\newcommand{\CgSstSgWd}{0.01}
 \newcommand{\CgSstDAw}{$-0.67$}
 \newcommand{\CgSstDAwCI}{$[-1.52, +0.17]$}
 \newcommand{\CgSstExAw}{includes}
@@ -260,6 +301,14 @@
 \newcommand{\CgSstDNg}{$+0.13$}
 \newcommand{\CgSstDNgCI}{$[-0.81, +1.06]$}
 \newcommand{\CgSstExNg}{includes}
+\newcommand{\CgSstQGwKurt}{$39.61$}
+\newcommand{\CgSstQGwZ}{226.5}
+\newcommand{\CgSstQAwKurt}{$36.90$}
+\newcommand{\CgSstQAwZ}{222.3}
+\newcommand{\CgSstQSgKurt}{$36.90$}
+\newcommand{\CgSstQSgZ}{222.3}
+\newcommand{\CgSstQNgKurt}{$36.89$}
+\newcommand{\CgSstQNgZ}{222.2}
 \newcommand{\ConfRows}{GPT loss $\downarrow$ & 1.679{\scriptsize$\pm$0.010} & 1.678{\scriptsize$\pm$0.014} & 1.796{\scriptsize$\pm$0.010} & $+0.001$ $[-0.013, +0.015]$ & $-0.117$ $[-0.126, -0.108]$ \\
 CIFAR-10 $\uparrow$ & 87.78{\scriptsize$\pm$0.26} & 87.77{\scriptsize$\pm$0.27} & 86.44{\scriptsize$\pm$0.17} & $+0.01$ $[-0.23, +0.25]$ & $+1.35$ $[+1.02, +1.68]$ \\
 SST-2 $\uparrow$ & 89.81{\scriptsize$\pm$0.74} & 90.48{\scriptsize$\pm$0.72} & 86.98{\scriptsize$\pm$0.48} & $-0.67$ $[-1.52, +0.17]$ & $+2.82$ $[+2.05, +3.60]$ \\}

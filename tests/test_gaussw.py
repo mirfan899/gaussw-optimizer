@@ -131,3 +131,39 @@ def test_running_stats_follow_history():
     opt = GaussW([p2], lr=1e-2, stat_beta=0.9, per_row=True)
     p2.grad = torch.randn_like(p2); opt.step()
     assert opt.state[p2]["mu"].shape == (6, 1)
+
+
+def test_inplace_gaussw_matches_reference():
+    """In-place step and gaussian_scale match the unfused reference formula across variants."""
+    for norm, per_row, clip, floor, normalize in (
+        ("tensor", False, None, 0.0, False),
+        ("row", False, 1.5, 0.2, False),
+        ("row", True, 2.0, 0.1, True),
+    ):
+        torch.manual_seed(42)
+        w = torch.randn(6, 8)
+        g = torch.randn(6, 8)
+        p_opt = torch.nn.Parameter(w.clone()); p_opt.grad = g.clone()
+        opt = GaussW([p_opt], lr=0.03, beta=0.9, weight_decay=0.1, tau=1.5,
+                     floor=floor, mode="outward", normalize=normalize, per_row=per_row, norm=norm, clip=clip)
+        opt.step()
+
+        # Unfused reference step
+        m = 0.1 * g
+        d = m / 0.1
+        if norm == "row":
+            d = d / (d.pow(2).mean(dim=1, keepdim=True).sqrt() + 1e-8)
+        else:
+            d = d / (d.pow(2).mean().sqrt() + 1e-8)
+        if clip is not None:
+            d = d.clamp(-clip, clip)
+        x = w if per_row else w.reshape(1, -1)
+        mu, sd = x.mean(1, keepdim=True), x.std(1, keepdim=True)
+        z = (x - mu) / sd.clamp_min(1e-12)
+        s = floor + (1 - floor) * torch.exp(-0.5 * (z / 1.5) ** 2)
+        s = torch.where((-d).reshape_as(x) * (x - mu) > 0, s, torch.ones_like(s))
+        if normalize:
+            s = s / s.mean(1, keepdim=True)
+        w_ref = w * (1 - 0.03 * 0.1) - 0.03 * s.reshape_as(w) * d
+        assert torch.allclose(p_opt.detach(), w_ref, atol=1e-6)
+        assert [k for k, v in opt.state[p_opt].items() if torch.is_tensor(v)] == ["m"]

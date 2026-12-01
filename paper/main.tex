@@ -80,7 +80,9 @@ deviation of the entries of $W$, $\beta\in[0,1)$ for the momentum coefficient, $
 $t$ (warm-up followed by cosine decay), $\lambda$ for the decoupled weight decay, $\epsilon=10^{-8}$ for a numerical
 constant, $\tau>0$ for the width of the Gaussian and $c>0$ for an optional step cap. A \emph{group} $\mathcal{G}$ is
 either the whole tensor (\emph{per-tensor}) or one output row (\emph{per-row}); $|\mathcal{G}|$ is its number of
-entries and $\RMS_{\mathcal{G}}(x)=(|\mathcal{G}|^{-1}\sum_{i\in\mathcal{G}}x_i^2)^{1/2}$.
+entries and $\RMS_{\mathcal{G}}(x)=(|\mathcal{G}|^{-1}\sum_{i\in\mathcal{G}}x_i^2)^{1/2}$. Unless noted otherwise,
+``per-row GaussW'' in our experiments refers to per-row momentum normalisation ($\mathcal{G}$ = row) combined with
+tensor-wide weight z-scores.
 
 \paragraph{Update.} GaussW keeps one buffer $M_t$ of the shape of $W$. Each step computes a normalised direction
 \begin{equation}
@@ -88,7 +90,8 @@ entries and $\RMS_{\mathcal{G}}(x)=(|\mathcal{G}|^{-1}\sum_{i\in\mathcal{G}}x_i^
   d_i=\frac{\hat m_i}{\RMS_{\mathcal{G}(i)}(\hat M_t)+\epsilon},
   \label{eq:dir}
 \end{equation}
-where $\mathcal{G}(i)$ is the group containing coordinate $i$, and optionally caps it, $d_i\leftarrow\clip(d_i,-c,c)$.
+where $\mathcal{G}(i)$ is the group containing coordinate $i$, and optionally caps it, $d_i\leftarrow\clip(d_i,-c,c)$
+(which shrinks the effective RMS below 1 when coordinates saturate the cap).
 The step multiplier of coordinate $i$ depends on the weight's z-score $z_i=(w_i-\muW)/\sigW$ (always computed over
 the whole tensor) and on the direction of the step:
 \begin{equation}
@@ -126,9 +129,16 @@ converges, $\sigW$ shrinks, the remaining large weights get ever larger $|z_i|$ 
 Damping only outward steps slows growth while leaving the way back open. It does not bound $|z_i|$: $\muW$ and $\sigW$
 change during training, and an outward step is damped, not removed, so outliers can still grow (\cref{sec:quant}).
 
-\paragraph{Properties.} \emph{State:} one buffer per parameter, against two for Adam; this is optimizer state only;
-we measure its size (\cref{sec:confirm}) but not total training memory or wall-clock time. \emph{Extra work per step:} a mean, a
-standard deviation and an RMS per group and an elementwise exponential. \emph{Step size:} since
+\paragraph{Properties.} \emph{Memory:} GaussW keeps one persistent buffer per parameter ($M_t$), half of Adam's two
+buffers ($M_t, V_t$). For a $P$-parameter model, this cuts static weights+gradients+optimizer memory from $4P$ to $3P$
+elements ($-25\%$) in pure fp32 training, and from $16P$ to $12P$ bytes ($-25\%$ total static memory, or $-33\%$ of the
+fp32 master-and-optimizer footprint) in mixed-precision training with bf16/fp16 weights and gradients plus fp32 master
+weights. In an unfused PyTorch step, computing $d$, $z$ and $s$ allocates temporary tensors of the shape of the active
+parameter tensor $W$; our implementation uses in-place normalisation, clamping and Gaussian scaling to limit peak
+transient allocations to the current tensor's working buffers, whereas a fused kernel (like PyTorch's fused AdamW) can
+keep these intermediates in registers. We measure persistent optimizer state (\cref{sec:confirm}), not peak GPU memory
+including activations or wall-clock time. \emph{Extra work per step:} a tensor mean and standard deviation, a group RMS
+and an elementwise exponential. \emph{Step size:} since
 $\RMS_{\mathcal{G}}(d)\le1$, a single coordinate satisfies $|d_i|\le\sqrt{|\mathcal{G}|}$, so without a cap one weight
 can move by up to $\eta_t\sqrt{|\mathcal{G}|}$ when its gradient dominates its group; Adam's step is about $\eta_t$
 per coordinate. The cap $c$ bounds every step by $c\,\eta_t$ (\cref{sec:finetune}).
@@ -180,7 +190,7 @@ We therefore treat per-tensor GaussW as the main comparison with AdamW.
   \centering
   \caption{Final metric of each optimizer at its best setting (mean $\pm$ sample std over \NSeeds{} seeds; best in
   bold). ``State'' is the number of optimizer buffers per parameter. GPT: validation loss ($\downarrow$); CIFAR-10 and
-  SST-2: accuracy in \% ($\uparrow$). --: not run.}
+  SST-2: accuracy in \% ($\uparrow$). --: not run (SGD on SST-2 is evaluated in \cref{tab:confirm}).}
   \label{tab:main}
   \small
   \begin{tabular}{lcccc}
@@ -314,8 +324,11 @@ still about $-1.2$, while AdamW's rises to \QAdamDefKurt{} and \QAdamKurt. Outli
 $\sqrt3$ to \GptTenZ{} (per-tensor), but less than under AdamW (\GptAdamDefZ{} and \GptAdamZ) or without the
 Gaussian (\GptInfZ). On CIFAR-10 the largest z-score is \CfTenZ{} for per-tensor GaussW against \CfAdamZ{} for AdamW.
 Under 4-bit quantization the GPT trained with per-tensor GaussW loses \QTenGap{} in loss, against \QAdamGap{} for tuned
-AdamW. Whether this persists in larger models trained to convergence, where weights move further from initialisation,
-is open.
+AdamW. The same pattern holds in the \CgSeeds{}-seed confirmation on the test split (\cref{sec:confirm}): per-row GaussW
+keeps excess kurtosis at \CgQGwKurt{} and $\max|z|$ at \CgQGwZ{} with a 4-bit loss increase of \CgQGwGap{}, compared
+with kurtosis \CgQAwKurt{}, $\max|z|$ \CgQAwZ{} and 4-bit increase \CgQAwGap{} for AdamW (and \CgQNgGap{} without the
+Gaussian, $\max|z|$ \CgQNgZ{}). Whether this persists in larger models trained to convergence, where weights move further
+from initialisation, is open.
 
 \begin{figure}[t]
   \centering
@@ -346,9 +359,15 @@ is open.
 \label{sec:confirm}
 The numbers above select each method's setting on the reported metric, so they are optimistic. We therefore ran a
 confirmation whose rules were written down before the runs (\texttt{PROTOCOL.md} in the code repository). Settings were
-chosen on held-out data (the last 10\% of the GPT text, 5{,}000 training images, 2{,}000 training sentences) by changing one
+chosen on held-out data (10\% of the text held out from the GPT training split, i.e.\ 80\%--90\%, 5{,}000 training
+images, 2{,}000 training sentences) by changing one
 hyperparameter at a time around the base setting of each method (11 variants of GaussW and 7 of AdamW per task, one seed;
-learning rate and weight decay got the same number of variants for both). Each method was then run at its chosen setting with
+learning rate and weight decay got the same number of variants for both; the step cap was not in the candidate pool).
+Per-row momentum normalisation won on all three tasks in held-out selection and therefore entered the confirmation for
+GaussW (GPT: lr \CgGptGwLr, $\lambda=\CgGptGwWd$, $\tau=\CgGptGwTau$; CIFAR-10: lr \CgCfGwLr,
+$\lambda=\CgCfGwWd$, $\tau=\CgCfGwTau$; SST-2: lr \CgSstGwLr, $\lambda=\CgSstGwWd$, $\tau=\CgSstGwTau$), against
+AdamW (GPT: lr \CgGptAwLr, $\lambda=\CgGptAwWd$; CIFAR-10: lr \CgCfAwLr, $\lambda=\CgCfAwWd$; SST-2:
+lr \CgSstAwLr, $\lambda=\CgSstAwWd$). Each method was then run at its chosen setting with
 \CgSeeds{} fresh seeds (seeds 1--3, then 4--8, which were added under the same rules and pooled whatever they showed), and the test metric was scored once. SGD with momentum uses the best learning rate of a small
 held-out grid; on CIFAR-10 and SST-2 that rate is at the edge of the grid, so SGD may be under-tuned. A claim that GaussW beats a
 method was allowed only if the 95\% interval of the paired difference excludes zero.
@@ -406,10 +425,16 @@ worse on the GPT (\CgGptNg{} against \CgGptGw; GaussW minus ablation \CgGptDNg, 
 (\CgCfDNg{} points, CI \CgCfDNgCI), and makes no significant difference on SST-2 (\CgSstDNg{}, CI \CgSstDNgCI). This tests the
 Gaussian at GaussW's tuned setting, not normalised momentum at its own best setting, which the exploratory ablation covers.
 
-\paragraph{Optimizer state.} We measured the bytes of the per-parameter tensors each optimizer keeps after one step
-(\texttt{mem\_measure.py}, float32). AdamW holds \MemGptAw{} MB for the \MemGptParams{} MB GPT, \MemCfAw{} MB for the \MemCfParams{} MB CNN and
-\MemSstAw{} MB for DistilBERT (\MemSstParams{} MB of weights); GaussW holds \MemGptGw{}, \MemCfGw{} and \MemSstGw{} MB, as SGD with momentum does.
-This is optimizer state only, not peak training memory or time.
+\paragraph{Optimizer state and memory footprint.} We measured the bytes of the per-parameter tensors each optimizer keeps
+after one step (\texttt{mem\_measure.py}, float32). AdamW holds \MemGptAw{} MB for the \MemGptParams{} MB GPT,
+\MemCfAw{} MB for the \MemCfParams{} MB CNN and \MemSstAw{} MB for DistilBERT (\MemSstParams{} MB of weights); GaussW
+holds \MemGptGw{}, \MemCfGw{} and \MemSstGw{} MB, as SGD with momentum does, with zero extra persistent state for
+per-row normalisation (optional running weight statistics, an unused ablation here, would add only $O(\text{rows})$ scalars).
+Including weights and gradients, halving the optimizer state reduces total static memory from $4P$ to $3P$ parameters
+($-25\%$) in fp32 training, or from $16P$ to $12P$ bytes ($-25\%$ static memory) in standard bf16/fp16 mixed-precision
+training if fp32 master weights are retained for numerical precision of $z_i$ and small outward updates. Because
+activations and transient step buffers in unfused PyTorch also contribute to peak allocation, total training memory
+savings will be smaller when activations dominate; we did not measure GPU peak memory or wall-clock time.
 
 \subsection{Fine-tuning}
 \label{sec:finetune}
@@ -418,8 +443,10 @@ it reaches only \SstTen\% on SST-2; per-row normalisation raises this to \SstRow
 few rows of the embedding table receive gradients in each batch, and normalising over the whole table inflates their
 steps. Even per-row, GaussW is stable only at learning rates below AdamW's best, and its best learning rate
 (\SstRowLr) is the smallest in its grid; at \SstDivLr{} it diverges to chance accuracy. Without the Gaussian the
-picture is the same (per-tensor \SstInf\%, per-row \SstInfRow\%), so the Gaussian neither causes nor cures this. Our
-explanation is the per-coordinate step bound of \cref{sec:method}: fine-tuning gradients are concentrated on few
+picture is the same (per-tensor \SstInf\%, per-row \SstInfRow\%), so the Gaussian neither causes nor cures this; moreover,
+pretrained DistilBERT already contains heavy-tailed weights (confirmation mean kurtosis \CgSstQGwKurt{} and
+$\max|z|=\CgSstQGwZ$), which inflates $\sigW$ and weakens Gaussian damping on moderate coordinates. Our
+explanation for the divergence is the per-coordinate step bound of \cref{sec:method}: fine-tuning gradients are concentrated on few
 coordinates, which can then move by up to $\eta_t\sqrt{|\mathcal{G}|}$.
 
 The step cap tests this explanation. With it, per-row GaussW reaches \SstClip\% $\pm$ \SstClipSd{} (difference to
@@ -434,8 +461,9 @@ over only \NSeeds{} seeds, so most confidence intervals are wide. In the explora
 selected on the reported validation and test sets; only the confirmation (\cref{sec:confirm}) selects on held-out data, and
 it finds no significant difference from AdamW. Tuning budgets differ between methods (\cref{tab:budget}): AdamW's
 weight decay was tuned only on the GPT, GaussW's $\tau$ on the GPT and CIFAR-10, and the per-row and capped variants were run at
-few learning rates. Several best settings lie at the edge of their grids. We report the measured size of the optimizer state, not peak training
-memory or time. GaussW has not been tested on large language models, where both the memory saving and the effect on
+few learning rates. Several best settings lie at the edge of their grids. We report the measured persistent size of the optimizer state in
+float32 and analytical static memory breakdowns, not GPU peak training memory (which includes activations and transient
+step buffers) or wall-clock time. GaussW has not been tested on large language models, where both the memory saving and the effect on
 quantization would matter most. Without the step cap, fine-tuning is unreliable at the learning rates AdamW prefers.
 
 \section{Conclusion}

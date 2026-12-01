@@ -91,19 +91,24 @@ def confirm():
     CT = {"gpt": ("val_loss", min, ".3f"), "cifar": ("test_acc", max, ".2f"), "sst2": ("val_acc", max, ".2f")}
     OPTS = (("gw", "Gw"), ("adamw", "Aw"), ("sgd", "Sg")); out, plots, rows, nseeds = [], [], [], set()
     for t, (key, better, f) in CT.items():
-        T = TNAME[t]; vals = {o: {} for o, _ in OPTS}
+        T = TNAME[t]; vals = {o: {} for o, _ in OPTS}; runs = {o: {} for o, _ in OPTS}
         for o, _ in OPTS:
             for b in ("bench9", "bench10"):
                 for fn in glob.glob(os.path.join(RES, b, f"{t}_{o}_s*.json")):
-                    vals[o][json.load(open(fn))["config"]["seed"]] = json.load(open(fn))[key]
+                    d_ = json.load(open(fn))
+                    runs[o][d_["config"]["seed"]] = d_
+                    vals[o][d_["config"]["seed"]] = d_[key]
         seeds = sorted(set.intersection(*[set(v) for v in vals.values()]))
         if not seeds: continue
         n = len(seeds); nseeds.add(n); out.append(tex(f"Cg{T}N", str(n)))
         v = {o: [vals[o][s_] for s_ in seeds] for o, _ in OPTS}
         cell = {}
         for o, C in OPTS:
-            out += [tex(f"Cg{T}{C}", f"{mean(v[o]):{f}}"), tex(f"Cg{T}{C}Sd", f"{sd(v[o]):{f}}")]
-            cell[o] = f"{mean(v[o]):{f}}{{\scriptsize$\pm${sd(v[o]):{f}}}}"
+            c_ = runs[o][seeds[0]]["config"]
+            out += [tex(f"Cg{T}{C}", f"{mean(v[o]):{f}}"), tex(f"Cg{T}{C}Sd", f"{sd(v[o]):{f}}"),
+                    tex(f"Cg{T}{C}Lr", sci(c_["lr"])), tex(f"Cg{T}{C}Wd", f"{c_['wd']:g}")]
+            if o == "gw": out.append(tex(f"Cg{T}GwTau", f"{c_['tau']:g}"))
+            cell[o] = f"{mean(v[o]):{f}}{{\\scriptsize$\\pm${sd(v[o]):{f}}}}"
         sign = 1 if better is max else -1; row = [{"gpt": "GPT loss $\\downarrow$", "cifar": "CIFAR-10 $\\uparrow$", "sst2": "SST-2 $\\uparrow$"}[t]]
         row += [cell["gw"], cell["adamw"], cell["sgd"]]
         for o, C in OPTS[1:]:
@@ -115,8 +120,8 @@ def confirm():
             out.append(tex(f"Cg{T}Ex{C}", "excludes" if (m - h > 0 or m + h < 0) else "includes"))
         rows.append(" & ".join(row) + " \\\\")
         # pre-registered ablation (bench11): GaussW at its chosen setting with tau = infinity, seeds 1-8
-        ng = {json.load(open(fn))["config"]["seed"]: json.load(open(fn))[key]
-              for fn in glob.glob(os.path.join(RES, "bench11", f"{t}_nogauss_s*.json"))}
+        ng_runs = {d_["config"]["seed"]: d_ for fn in glob.glob(os.path.join(RES, "bench11", f"{t}_nogauss_s*.json")) for d_ in [json.load(open(fn))]}
+        ng = {s_: d_[key] for s_, d_ in ng_runs.items()}
         sn = sorted(set(ng) & set(vals["gw"]))
         if len(sn) > 1:
             d = [vals["gw"][x] - ng[x] for x in sn]; m = mean(d); h = T95.get(len(d) - 1, 2.0) * sd(d) / len(d) ** 0.5
@@ -124,6 +129,16 @@ def confirm():
                     tex(f"Cg{T}DNgCI", f"$[{m - h:+{f}}, {m + h:+{f}}]$"),
                     tex(f"Cg{T}ExNg", "excludes" if (m - h > 0 or m + h < 0) else "includes")]
             if t == "gpt": out.append(tex("CgNgN", str(len(sn))))
+        if t in ("gpt", "sst2"):
+            for C, rs_ in [("Gw", [runs["gw"][x] for x in seeds]), ("Aw", [runs["adamw"][x] for x in seeds]),
+                           ("Sg", [runs["sgd"][x] for x in seeds]), ("Ng", [ng_runs[x] for x in sn])]:
+                if not rs_: continue
+                out += [tex(f"Cg{T}Q{C}Kurt", kurt(rs_)),
+                        tex(f"Cg{T}Q{C}Z", f"{mean([x['max_abs_z'] for x in rs_]):.1f}")]
+                if t == "gpt":
+                    out.append(tex(f"CgQ{C}Gap", f"{mean([x['val_loss_w4'] - x['val_loss'] for x in rs_]):.3f}"))
+                    out += [tex(f"CgQ{C}Kurt", kurt(rs_)),
+                            tex(f"CgQ{C}Z", f"{mean([x['max_abs_z'] for x in rs_]):.1f}")]
     out.append("\\newcommand{\\ConfRows}{" + "\n".join(rows) + "}")
     out.append(tex("CgSeeds", "/".join(str(x) for x in sorted(nseeds))))
     mf = os.path.join(HERE, "..", "mem_measure.json")

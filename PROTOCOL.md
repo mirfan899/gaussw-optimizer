@@ -69,3 +69,36 @@ muzammalhassan1 also ran and agree within GPU nondeterminism, max 0.9 points; no
 - GaussW - AdamW: GPT +0.001 [-0.013, +0.015]; CIFAR-10 +0.01 [-0.23, +0.25]; SST-2 -0.67 [-1.52, +0.17]. No claim of beating AdamW.
 - GaussW - SGD excludes 0 on all three (GaussW better).
 - GaussW - no-Gaussian: GPT -1.246 [-1.333, -1.159], CIFAR-10 +0.79 [+0.43, +1.16] (GaussW better), SST-2 +0.13 [-0.81, +1.06].
+
+## bench12: post-paper prototypes (pre-registered 2026-12-02, before any bench12 run)
+Source: notes.txt. New, labelled experiments; they do not replace or re-analyse the pre-registered bench9-11 GaussW, and
+nothing here changes the arXiv v1 paper. Code: optional GaussW arguments added 2026-12-02 (defaults verified bit-identical
+to the paper's optimizer on CPU, 256 option combinations). Notebooks built by make_bench12.py (2x T4, account mirfan899).
+- Methods. P = paper GaussW at its bench9 setting (per-row normalisation, bench9_selection.json). Prototypes, each = P plus:
+  A1 `--no_gauss_bias --normalize --clip 2 --clip_mode tanh` (smooth cap, c = 2 fixed for every task, not tuned: the
+  point is to remove the task-specific c); A2 `--no_gauss_bias --normalize --prenorm`; B `--factored` (beta2 = the task's
+  AdamW beta2: 0.95 GPT/LM, 0.999 CIFAR-10/SST-2). AdamW = bench9 setting.
+- Tasks. GPT, CIFAR-10, SST-2 exactly as bench9 (--holdout). New: `lm` = the same GPT, byte-level, on TinyStories in ONE pass
+  (4000 steps x 64 x 256 = 65.5M training characters, each seen once; held-out = the next 2M training characters;
+  test = first 2M characters of the TinyStories validation split), wd 0.1, beta2 0.95, tau 1.
+- Stage 1 (seed 0, --holdout; select ONLY on the held-out metric, bench12_select.py: best mean held-out metric, NaN or
+  missing = worst, ties -> lower lr; grid-edge choices reported). GPT/CIFAR/SST-2: each prototype gets lr x{0.5, 1, 2}
+  of P's lr (3 runs; AdamW and P keep their bench8 tuning, 7 and 11 runs, so the prototypes are, if anything, under-tuned).
+  LM (nothing tuned before): AdamW, P, A1, A2, B each get lr {5e-4, 1e-3, 2e-3, 4e-3} (4 runs each, same grid).
+  Selection runs inside the notebook between the stages, so no human choice enters.
+- Stage 2 (confirmation): selected settings at seeds 1-8, --holdout, test scored once. GPT/CIFAR/SST-2 controls are the
+  existing bench9 (seeds 1-3) and bench10 (seeds 4-8) AdamW and P runs (same code path, not re-run). LM: all five methods.
+- Primary metric: the test metric of each task (GPT and LM test val_loss, CIFAR-10 test_acc, SST-2 GLUE-validation val_acc).
+  Analysis: per task and prototype X, paired-by-seed mean difference X - AdamW and X - P with the 95% t-interval (8 seeds,
+  t = 2.365). Also on LM: P - AdamW. Secondary (descriptive only): train_loss (GPT, LM), kurtosis, max |z|, 4-bit loss.
+- Hypotheses. H1: A1 or A2 improves P on SST-2 (the fine-tuning weak spot) without being worse on GPT or CIFAR-10.
+  H2: B improves P on SST-2 and LM. H3: on LM (no overfitting) P vs AdamW tells whether the GPT tie holds without the
+  regularisation confound.
+- Claims allowed. "X beats AdamW / improves GaussW on T" only if that interval excludes 0 in the favourable direction.
+  25 intervals are computed with no multiplicity correction; say so with any claim. A prototype is recommended as a new
+  default only if it improves P on >= 2 of the 4 tasks and is significantly worse on none.
+- Exploratory screens (seed 0, held-out, P's lr, one change each; NOT confirmed, only to decide whether a bench13 is
+  worth running): --per_row, --floor 0.05, --tau_warmup = lr warm-up length (GPT 150, CIFAR 88, SST-2 102, LM 200),
+  --dispersion mad. Reference: P at seed 0 in the same session (GPT/CIFAR/SST-2) or P's lr-1e-3 stage-1 run (LM).
+- Budget (estimates from bench10/11 per-run times): gaussw-bench12-main 114 runs, ~17 T4-GPU-h, ~9 h wall on 2x T4;
+  gaussw-bench12-lm 64 runs, ~12 T4-GPU-h, ~6 h wall. Results go to results/bench12/ (make_results.py ignores bench8+).

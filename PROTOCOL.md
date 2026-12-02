@@ -78,6 +78,8 @@ to the paper's optimizer on CPU, 256 option combinations). Notebooks built by ma
   A1 `--no_gauss_bias --normalize --clip 2 --clip_mode tanh` (smooth cap, c = 2 fixed for every task, not tuned: the
   point is to remove the task-specific c); A2 `--no_gauss_bias --normalize --prenorm`; B `--factored` (beta2 = the task's
   AdamW beta2: 0.95 GPT/LM, 0.999 CIFAR-10/SST-2). AdamW = bench9 setting.
+  Bng = B with tau = infinity at B's selected lr, the only change (matched no-Gaussian ablation, as bench11): a gain of B
+  is credited to the Gaussian multiplier only if B - Bng also excludes 0 in the favourable direction.
 - Tasks. GPT, CIFAR-10, SST-2 exactly as bench9 (--holdout). New: `lm` = the same GPT, byte-level, on TinyStories in ONE pass
   (4000 steps x 64 x 256 = 65.5M training characters, each seen once; held-out = the next 2M training characters;
   test = first 2M characters of the TinyStories validation split), wd 0.1, beta2 0.95, tau 1.
@@ -90,15 +92,16 @@ to the paper's optimizer on CPU, 256 option combinations). Notebooks built by ma
   existing bench9 (seeds 1-3) and bench10 (seeds 4-8) AdamW and P runs (same code path, not re-run). LM: all five methods.
 - Primary metric: the test metric of each task (GPT and LM test val_loss, CIFAR-10 test_acc, SST-2 GLUE-validation val_acc).
   Analysis: per task and prototype X, paired-by-seed mean difference X - AdamW and X - P with the 95% t-interval (8 seeds,
-  t = 2.365). Also on LM: P - AdamW. Secondary (descriptive only): train_loss (GPT, LM), kurtosis, max |z|, 4-bit loss.
+  t = 2.365). Also B - Bng per task, and on LM: P - AdamW. Secondary (descriptive only): train_loss (GPT, LM), kurtosis, max |z|, 4-bit loss.
 - Hypotheses. H1: A1 or A2 improves P on SST-2 (the fine-tuning weak spot) without being worse on GPT or CIFAR-10.
   H2: B improves P on SST-2 and LM. H3: on LM (no overfitting) P vs AdamW tells whether the GPT tie holds without the
   regularisation confound.
 - Claims allowed. "X beats AdamW / improves GaussW on T" only if that interval excludes 0 in the favourable direction.
-  25 intervals are computed with no multiplicity correction; say so with any claim. A prototype is recommended as a new
+  29 intervals are computed with no multiplicity correction; say so with any claim. A prototype is recommended as a new
   default only if it improves P on >= 2 of the 4 tasks and is significantly worse on none.
-- Exploratory screens (seed 0, held-out, P's lr, one change each; NOT confirmed, only to decide whether a bench13 is
-  worth running): --per_row, --floor 0.05, --tau_warmup = lr warm-up length (GPT 150, CIFAR 88, SST-2 102, LM 200),
-  --dispersion mad. Reference: P at seed 0 in the same session (GPT/CIFAR/SST-2) or P's lr-1e-3 stage-1 run (LM).
-- Budget (estimates from bench10/11 per-run times): gaussw-bench12-main 114 runs, ~17 T4-GPU-h, ~9 h wall on 2x T4;
-  gaussw-bench12-lm 64 runs, ~12 T4-GPU-h, ~6 h wall. Results go to results/bench12/ (make_results.py ignores bench8+).
+- Priority (owner, 2026-12-02): the one-pass LM (no overfitting, train_loss logged) matters more than any variant; run
+  gaussw-bench12-lm first. Secondary options only on the LM, as exploratory screens (seed 0, held-out, lr 1e-3, one change
+  each; NOT confirmed, only to decide whether a bench13 is worth it): --tau_warmup 200 (= the lr warm-up) and per-row MAD
+  (--per_row --dispersion mad). Reference: P's lr-1e-3 stage-1 run. floor was not screened (budget).
+- Budget (estimates from bench10/11 per-run times): gaussw-bench12-lm 70 runs, ~12.7 T4-GPU-h, ~6.7 h wall on 2x T4;
+  gaussw-bench12-main 123 runs, ~18.2 T4-GPU-h, ~9.5 h wall. Results go to results/bench12/ (make_results.py ignores bench8+).

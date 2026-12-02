@@ -23,6 +23,10 @@ kept as `GaussAdamW` for comparison.
   shrinks, outliers' |z| grows and they can freeze far from where the loss wants them.
 - `normalize=True`: rescale s to mean 1, so the average step equals AdamW's.
 - `per_row=True`: fit μ, σ per output neuron instead of per tensor.
+- Added 2026-12-02 for bench12 (not used in the paper; defaults reproduce it bit for bit): `clip_mode="tanh"` (smooth
+  cap c·tanh(d/c)), `prenorm=True` (unit-RMS gradient before momentum), `factored=True` (Adafactor-style row×column
+  second moment, O(p+q) extra memory), `tau_warmup=W` (1/τ ramps from 0 over W steps), `dispersion="mad"` (median and
+  1.4826·MAD instead of mean and std). bench.py flags of the same names; `--task lm` = one-pass TinyStories GPT.
 
 **Goal: train and fine-tune in fewer epochs.** Damping alone would make steps smaller, so the speed-up has to come
 from stability: outlier weights are what blow up at high learning rates, so if GaussW keeps them in check it should

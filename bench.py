@@ -6,6 +6,8 @@ needed to reach a target can be read off afterwards (the main question: does Gau
   gpt:   character-level GPT on tiny-shakespeare, from scratch (val loss; also 4-bit quantized val loss, kurtosis).
   cifar: small CNN on CIFAR-10, from scratch (test accuracy).
   sst2:  fine-tuning pretrained DistilBERT on SST-2 sentiment (validation accuracy).
+  lm:    the same GPT, byte-level (ASCII), on TinyStories in ONE pass (every training character is seen once, so the
+         run measures optimisation, not overfitting); test = TinyStories validation split (val loss).
 
   python bench.py --task gpt --opt gaussw --lr 1e-3 --tau 2 --mode outward --seed 0 --out run.json
 """
@@ -65,7 +67,8 @@ def make_opt(model, a):
     gauss = dict(tau=a.tau, mode=a.mode, normalize=a.normalize, per_row=a.per_row, floor=a.floor, stat_beta=a.stat_beta)
     if a.opt == "gaussadamw":                                             # ablation: Gaussian multiplier on AdamW
         return GaussAdamW(groups, lr=a.lr, betas=(0.9, a.beta2), **gauss)
-    return GaussW(groups, lr=a.lr, beta=0.9, norm=a.norm, clip=a.clip, **gauss)                      # the proposed optimizer
+    return GaussW(groups, lr=a.lr, beta=0.9, norm=a.norm, clip=a.clip, clip_mode=a.clip_mode, prenorm=a.prenorm,  # the proposed optimizer
+                  factored=a.factored, beta2=a.beta2, tau_warmup=a.tau_warmup, dispersion=a.dispersion, **gauss)
 
 
 def weight_stats(model):
@@ -95,40 +98,75 @@ def lr_at(i, a):
 
 
 # ---------------------------------------------------------------- tasks
+TS_TUNE = 2_000_000                                 # lm: held-out characters right after the training budget
+
+
+def tinystories(n_train, n_val=2_000_000):
+    """First n_train ASCII characters of the TinyStories train split and n_val of its validation split, cached."""
+    out = []
+    for split, n, path in (("train", n_train, "tinystories_train.txt"), ("validation", n_val, "tinystories_val.txt")):
+        if not os.path.exists(path) or os.path.getsize(path) < n:
+            from datasets import load_dataset
+            parts, k = [], 0
+            for ex in load_dataset("roneneldan/TinyStories", split=split, streaming=True):
+                t = ex["text"].encode("ascii", "ignore").decode() + "\n\n"; parts.append(t); k += len(t)
+                if k >= n: break
+            assert k >= n, f"TinyStories {split}: only {k} characters"
+            open(path, "w").write("".join(parts))
+        out.append(open(path).read()[:n])
+    return out
+
+
 def run_gpt(a):
-    path = "shakespeare.txt"
-    if not os.path.exists(path):
-        urllib.request.urlretrieve("https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt", path)
-    text = open(path).read(); chars = sorted(set(text)); ix = {c: i for i, c in enumerate(chars)}
-    data = torch.tensor([ix[c] for c in text]); n = int(0.9 * len(data))
-    tr, va, T = data[:n].to(DEV), data[n:].to(DEV), 256
-    test = va
-    if a.holdout:                                   # tune on the last 1/9 of the training text; data[n:] is scored once
-        m = int(0.8 * len(data)); tr, va = data[:m].to(DEV), data[m:n].to(DEV)
-    batch = lambda d: (lambda i: (torch.stack([d[j:j + T] for j in i]), torch.stack([d[j + 1:j + T + 1] for j in i])))(
-        torch.randint(len(d) - T - 1, (a.batch,)))
-    model = GPT(len(chars)).to(DEV); opt = make_opt(model, a)
+    T = 256
+    if a.task == "lm":                              # one pass: steps * batch disjoint windows, each seen once
+        need = a.steps * a.batch * T + 1
+        text, val_text = tinystories(need + TS_TUNE)
+        enc = lambda s: torch.frombuffer(bytearray(s.encode()), dtype=torch.uint8).to(DEV)
+        data, test, vocab = enc(text), enc(val_text), 128
+        tr, va = data[:need], test
+        if a.holdout: va = data[need:]              # tune on unseen training text; the validation split is scored once
+        order = torch.randperm(a.steps * a.batch).view(a.steps, a.batch).tolist()
+        step_i = iter(order)
+        batch = lambda d: (lambda i: (torch.stack([d[j * T:j * T + T] for j in i]).long(),
+                                      torch.stack([d[j * T + 1:j * T + T + 1] for j in i]).long()))(next(step_i))
+    else:
+        path = "shakespeare.txt"
+        if not os.path.exists(path):
+            urllib.request.urlretrieve("https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt", path)
+        text = open(path).read(); chars = sorted(set(text)); ix = {c: i for i, c in enumerate(chars)}; vocab = len(chars)
+        data = torch.tensor([ix[c] for c in text]); n = int(0.9 * len(data))
+        tr, va = data[:n].to(DEV), data[n:].to(DEV)
+        test = va
+        if a.holdout:                               # tune on the last 1/9 of the training text; data[n:] is scored once
+            m = int(0.8 * len(data)); tr, va = data[:m].to(DEV), data[m:n].to(DEV)
+        batch = lambda d: (lambda i: (torch.stack([d[j:j + T] for j in i]), torch.stack([d[j + 1:j + T + 1] for j in i])))(
+            torch.randint(len(d) - T - 1, (a.batch,)))
+    model = GPT(vocab).to(DEV); opt = make_opt(model, a)
 
     @torch.no_grad()
     def val_loss(va=va):
         model.eval(); g = torch.Generator(device="cpu").manual_seed(123); L = []
         for _ in range(50):
             i = torch.randint(len(va) - T - 1, (a.batch,), generator=g)
-            x, y = torch.stack([va[j:j + T] for j in i]), torch.stack([va[j + 1:j + T + 1] for j in i])
+            x, y = torch.stack([va[j:j + T] for j in i]).long(), torch.stack([va[j + 1:j + T + 1] for j in i]).long()
             L.append(F.cross_entropy(model(x).flatten(0, 1), y.flatten()).item())
         model.train(); return sum(L) / len(L)
 
-    curve = []
+    curve, train_curve, tl = [], [], 0.0
     for it in range(a.steps):
         for g in opt.param_groups: g["lr"] = lr_at(it, a)
         x, y = batch(tr)
         loss = F.cross_entropy(model(x).flatten(0, 1), y.flatten())
         opt.zero_grad(set_to_none=True); loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
+        tl = tl + loss.detach()                     # logging only: mean training loss since the last evaluation
         if (it + 1) % (a.steps // 20) == 0:
-            curve.append((it + 1, val_loss())); print(f"  step {it + 1} val {curve[-1][1]:.4f}", flush=True)
+            train_curve.append((it + 1, tl.item() / (a.steps // 20))); tl = 0.0
+            curve.append((it + 1, val_loss())); print(f"  step {it + 1} val {curve[-1][1]:.4f} train {train_curve[-1][1]:.4f}", flush=True)
     res = {"val_loss": curve[-1][1], "curve": curve, **weight_stats(model)}
     if a.holdout: res = {"tune_loss": curve[-1][1], "val_loss": val_loss(test), "curve": curve, **weight_stats(model)}
+    res.update(train_loss=train_curve[-1][1], train_curve=train_curve)
     quantize_(model, 4); res["val_loss_w4"] = val_loss(test)
     return res
 
@@ -210,16 +248,19 @@ def run_sst2(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--task", choices=["gpt", "cifar", "sst2"], required=True)
+    ap.add_argument("--task", choices=["gpt", "cifar", "sst2", "lm"], required=True)
     ap.add_argument("--opt", choices=["adamw", "sgd", "gaussw", "gaussadamw"], required=True)
     ap.add_argument("--lr", type=float, default=1e-3); ap.add_argument("--wd", type=float, default=0.1)
     ap.add_argument("--tau", type=float, default=2.0); ap.add_argument("--mode", default="outward")
     ap.add_argument("--floor", type=float, default=0.0); ap.add_argument("--normalize", action="store_true")
-    ap.add_argument("--holdout", action="store_true", help="select on held-out training data; score the test split once at the end"); ap.add_argument("--stat_beta", type=float, default=0.0, help="running average of mean/variance (0 = fresh each step)"); ap.add_argument("--no_gauss_bias", action="store_true", help="Gaussian multiplier on weight matrices only"); ap.add_argument("--per_row", action="store_true"); ap.add_argument("--norm", default="tensor", choices=["tensor", "row"]); ap.add_argument("--clip", type=float, default=None); ap.add_argument("--beta2", type=float, default=0.999)
+    ap.add_argument("--holdout", action="store_true", help="select on held-out training data; score the test split once at the end"); ap.add_argument("--stat_beta", type=float, default=0.0, help="running average of mean/variance (0 = fresh each step)"); ap.add_argument("--no_gauss_bias", action="store_true", help="Gaussian multiplier on weight matrices only"); ap.add_argument("--per_row", action="store_true"); ap.add_argument("--norm", default="tensor", choices=["tensor", "row"]); ap.add_argument("--clip", type=float, default=None); ap.add_argument("--beta2", type=float, default=0.999, help="AdamW beta2; GaussW uses it only with --factored")
+    ap.add_argument("--clip_mode", default="hard", choices=["hard", "tanh"]); ap.add_argument("--prenorm", action="store_true", help="GaussW: unit-RMS gradient before momentum")
+    ap.add_argument("--factored", action="store_true", help="GaussW: factored (row x column) second moment"); ap.add_argument("--tau_warmup", type=int, default=0)
+    ap.add_argument("--dispersion", default="std", choices=["std", "mad"])
     ap.add_argument("--steps", type=int, default=3000); ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--batch", type=int, default=64); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(); torch.manual_seed(a.seed); t0 = time.time()
-    res = {"gpt": run_gpt, "cifar": run_cifar, "sst2": run_sst2}[a.task](a)
+    res = {"gpt": run_gpt, "lm": run_gpt, "cifar": run_cifar, "sst2": run_sst2}[a.task](a)
     res.update(config=vars(a), seconds=time.time() - t0)
     json.dump(res, open(a.out, "w"), indent=1); print(json.dumps({k: v for k, v in res.items() if k not in ("curve", "config")}))

@@ -22,12 +22,14 @@ def state_bytes(opt):
     return n
 
 base = dict(lr=1e-3, wd=0.1, tau=2.0, mode="outward", normalize=False, per_row=False, floor=0.0, stat_beta=0.0,
-            no_gauss_bias=False, norm="tensor", clip=None, beta2=0.999)
+            no_gauss_bias=False, norm="tensor", clip=None, beta2=0.999,
+            clip_mode="hard", prenorm=False, factored=False, tau_warmup=0, dispersion="std")
 rows = []
 for name, model in models():
     P = sum(p.numel() for p in model.parameters())
     out = {"task": name, "params": P, "param_MB": round(P * 4 / 2**20, 2)}
-    for label, extra in [("adamw", dict(opt="adamw")), ("sgd", dict(opt="sgd")), ("gaussw", dict(opt="gaussw")), ("gaussw_row", dict(opt="gaussw", norm="row"))]:
+    for label, extra in [("adamw", dict(opt="adamw")), ("sgd", dict(opt="sgd")), ("gaussw", dict(opt="gaussw")), ("gaussw_row", dict(opt="gaussw", norm="row")),
+                         ("gaussw_row_factored", dict(opt="gaussw", norm="row", factored=True))]:
         a = NS(**{**base, **extra}); opt = make_opt(model, a)
         for p in model.parameters(): p.grad = torch.randn_like(p) * 1e-2
         opt.step(); opt.zero_grad()

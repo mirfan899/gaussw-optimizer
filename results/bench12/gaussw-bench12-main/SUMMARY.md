@@ -129,8 +129,8 @@ On SST-2 no prototype beats AdamW, and A1 is 1.3 points worse on every seed. B i
 of the three tasks.
 
 **H1 (A1 or A2 improves P on SST-2 without being worse on GPT or CIFAR-10): not confirmed.** Neither A1 nor A2 is
-shown to improve P on SST-2. A2 is 0.47 points higher but the interval includes 0. A1 is 0.66 points lower than P on 7
-of 8 seeds, with an interval that only just includes 0, so the fixed tanh cap c = 2 is, if anything, harmful for
+shown to improve P on SST-2. A2 is 0.47 points higher but the interval includes 0. A1 is 0.66 points lower than P (lower on 5
+seeds, tied on 2, higher on 1), with an interval that only just includes 0, so the fixed tanh cap c = 2 is, if anything, harmful for
 fine-tuning at the selected learning rate (4e-5, the upper edge; its seed-0 held-out choice was within noise).
 Neither is worse than P on GPT or CIFAR-10, and A2 improves P on CIFAR-10 by 0.44 points.
 

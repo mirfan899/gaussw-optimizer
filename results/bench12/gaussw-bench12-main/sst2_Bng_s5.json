@@ -1,0 +1,117 @@
+{
+ "tune_acc": 94.65,
+ "val_acc": 90.94036697247707,
+ "curve": [
+  [
+   102,
+   85.55
+  ],
+  [
+   204,
+   85.35
+  ],
+  [
+   306,
+   89.85
+  ],
+  [
+   408,
+   91.75
+  ],
+  [
+   510,
+   91.3
+  ],
+  [
+   612,
+   91.9
+  ],
+  [
+   714,
+   93.05
+  ],
+  [
+   816,
+   93.15
+  ],
+  [
+   918,
+   93.55
+  ],
+  [
+   1020,
+   93.3
+  ],
+  [
+   1122,
+   93.3
+  ],
+  [
+   1224,
+   93.85
+  ],
+  [
+   1326,
+   93.45
+  ],
+  [
+   1428,
+   94.15
+  ],
+  [
+   1530,
+   93.7
+  ],
+  [
+   1632,
+   94.15
+  ],
+  [
+   1734,
+   94.5
+  ],
+  [
+   1836,
+   94.55
+  ],
+  [
+   1938,
+   94.55
+  ],
+  [
+   2040,
+   94.65
+  ]
+ ],
+ "kurtosis_mean": 36.8469744356055,
+ "kurtosis_max": 1058.576416015625,
+ "max_abs_z": 222.1866912841797,
+ "config": {
+  "task": "sst2",
+  "opt": "gaussw",
+  "lr": 1e-05,
+  "wd": 0.01,
+  "tau": Infinity,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": false,
+  "holdout": true,
+  "stat_beta": 0.0,
+  "no_gauss_bias": false,
+  "per_row": false,
+  "norm": "row",
+  "clip": null,
+  "beta2": 0.999,
+  "clip_mode": "hard",
+  "prenorm": false,
+  "factored": true,
+  "tau_warmup": 0,
+  "dispersion": "std",
+  "steps": 2043,
+  "epochs": 1,
+  "batch": 32,
+  "seed": 5,
+  "out": "/kaggle/working/sst2_Bng_s5.json"
+ },
+ "seconds": 531.3810617923737
+}

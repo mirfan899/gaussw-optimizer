@@ -60,7 +60,7 @@ runs, not as missing ones.
 - **Drop test: GO.** Best GaussW family member 0.7116 < 0.715.
 - **Gap to AdamW.** 0.7116 - 0.6767 = +0.0349. AdamW is still ahead; with its grid extended it improved from 0.706
   (bench12) to 0.677, more than GaussW improved (0.729 to 0.712), so the gap is wider than bench12's 0.023. The best
-  GaussW run is worse than 11 of the 24 AdamW runs.
+  GaussW run is worse than 13 of the 24 AdamW runs.
 - **What the best arm is.** It is a new statistic (per-tensor MAD at tau 1), not a better-tuned A2. The best
   "paper statistics" run (per tensor, std) is 0.7373 at tau 1, lr 4e-3 (A2 itself, interior of its lr grid now), and
   0.7397 at tau 2; neither passes 0.715. Tau 2 did not help any of the four statistics.

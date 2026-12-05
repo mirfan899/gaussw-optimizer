@@ -105,3 +105,24 @@ to the paper's optimizer on CPU, 256 option combinations). Notebooks built by ma
   (--per_row --dispersion mad). Reference: P's lr-1e-3 stage-1 run. floor was not screened (budget).
 - Budget (estimates from bench10/11 per-run times): gaussw-bench12-lm 70 runs, ~12.7 T4-GPU-h, ~6.7 h wall on 2x T4;
   gaussw-bench12-main 123 runs, ~18.2 T4-GPU-h, ~9.5 h wall. Results go to results/bench12/ (make_results.py ignores bench8+).
+
+## bench13 stage 1: go / no-go on the language model (pre-registered 2026-12-05, before any bench13 run)
+Source: NEXT_PLAN.md ideas 1 and 3, after bench12's verdict "not better" (AdamW ahead of every GaussW version on the
+one-pass TinyStories LM). Owner's go-ahead 2026-12-05. Exploration only: seed 0, `--holdout`, held-out `tune_loss`;
+the test metric in the same JSON is not used for any choice. Notebook gaussw-bench13-lm, built by make_bench13.py (2x T4).
+- Task: `lm` exactly as bench12 (4000 steps x 64 x 256, one pass).
+- GaussW family, base A2 (`--norm row --no_gauss_bias --normalize --prenorm`, wd 0.1, beta2 0.95): z-statistics
+  {per tensor, per row} x {std, MAD} x tau {1, 2} x lr {2e-3, 4e-3, 8e-3} = 24 runs. The arm "per tensor, std, tau 1" is A2
+  itself with its grid extended upwards (bench12 chose 4e-3, the edge).
+- A2 + B (`--prenorm --factored`, tau 1), lr {2e-3, 4e-3, 8e-3} = 3 runs (idea 3; reported, not part of the drop test).
+- AdamW, equal budget of 24 runs: lr {2e-3, 4e-3, 8e-3, 1.6e-2} x wd {0.03, 0.1, 0.3} x beta2 {0.95, 0.99} (bench12 chose
+  lr 4e-3, the edge of its grid).
+- Selection: lowest held-out loss; NaN or missing = worst; ties -> lower lr, then tau 1, then std, then per tensor.
+- Drop test (fixed in NEXT_PLAN.md): GO only if the best member of the 24-run GaussW family has held-out loss below 0.715.
+  Reported next to it: the gap to the best of the 24 AdamW runs (bench12: A2 0.729, AdamW 0.706). If the best arm is
+  "tau 2 with the paper's statistics" it is a better-tuned A2, not a new method, and is reported that way. MAD is kept
+  only if it beats the same statistics with std at the family's best tau by more than 0.004 (one seed std in bench12).
+- NO-GO: no confirmation is built; the recommendation becomes NEXT_PLAN option 6 (publish the tie with the LM loss).
+- GO: a confirmation (four tasks, fresh seeds 9-16, AdamW and P re-run as controls, matched no-Gaussian ablation,
+  NEXT_PLAN section 2) is pre-registered separately before it is built. Nothing in stage 1 is a result for the paper.
+- Budget: 51 runs, about 10.3 T4-GPU-h, about 5.5 h wall. Limits: one seed; 51 held-out comparisons, no correction.

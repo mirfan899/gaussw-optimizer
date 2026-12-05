@@ -124,6 +124,7 @@ two_queues(Q2)'''))
     print(f"{slug}: stage 1 {len(s1)} runs, stage 2 {len(tmpl)} runs; {gpu_h:.1f} T4-GPU-h; wall ~{(h1 + h2) / 3600 + 0.3:.1f} h on 2xT4")
 
 
-build("gaussw-bench12-main", ["gpt", "cifar", "sst2"], ["A1", "A2", "B"], lambda t: [P[t]["lr"] * f for f in (0.5, 1, 2)])
-build("gaussw-bench12-lm", ["lm"], ["adamw", "P", "A1", "A2", "B"], lambda t: [5e-4, 1e-3, 2e-3, 4e-3],
-      screens=True, prefetch="import bench; bench.tinystories(4000 * 64 * 256 + 1 + bench.TS_TUNE); import os; print({f: os.path.getsize(f) for f in ('tinystories_train.txt', 'tinystories_val.txt')})")
+if __name__ == "__main__":
+    build("gaussw-bench12-main", ["gpt", "cifar", "sst2"], ["A1", "A2", "B"], lambda t: [P[t]["lr"] * f for f in (0.5, 1, 2)])
+    build("gaussw-bench12-lm", ["lm"], ["adamw", "P", "A1", "A2", "B"], lambda t: [5e-4, 1e-3, 2e-3, 4e-3],
+          screens=True, prefetch="import bench; bench.tinystories(4000 * 64 * 256 + 1 + bench.TS_TUNE); import os; print({f: os.path.getsize(f) for f in ('tinystories_train.txt', 'tinystories_val.txt')})")

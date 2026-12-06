@@ -126,3 +126,28 @@ the test metric in the same JSON is not used for any choice. Notebook gaussw-ben
 - GO: a confirmation (four tasks, fresh seeds 9-16, AdamW and P re-run as controls, matched no-Gaussian ablation,
   NEXT_PLAN section 2) is pre-registered separately before it is built. Nothing in stage 1 is a result for the paper.
 - Budget: 51 runs, about 10.3 T4-GPU-h, about 5.5 h wall. Limits: one seed; 51 held-out comparisons, no correction.
+
+## bench14: confirmation of the bench13 candidate (pre-registered 2026-12-06, before any bench14 run)
+Source: bench13 stage 1 was a GO by its fixed rule (best GaussW family member 0.7116 < 0.715), a thin one: one seed,
+margin 0.0034, AdamW's best run 0.035 ahead, fixed-seed GaussW runs differing by about 0.01 between notebooks. Owner's
+"run" 2026-12-06. Rules of NEXT_PLAN.md section 2. Notebooks built by make_bench14.py (2x T4): gaussw-bench14-lm,
+gaussw-bench14-gptcifar, gaussw-bench14-sst2.
+- Candidate (one, named now). C = A2 with per-tensor MAD z-scores: P's per-task wd, beta2 and tau (GPT and LM 1, CIFAR-10
+  and SST-2 2) plus `--no_gauss_bias --normalize --prenorm --dispersion mad`. Per-row MAD, tau 2 and A2 + B are not run.
+- Arms, all four tasks (as bench12), fresh seeds 9-16, `--holdout`, test scored once: AdamW, P (paper GaussW at its
+  bench9 / bench12 setting, not re-tuned), C, and Cng = C at C's selected setting with tau = infinity (the only change).
+- Stage 1 (seed 0, held-out metric only, bench14_select.py inside the notebook: best run, NaN or missing = worst, ties ->
+  first listed, grid-edge choices reported).
+  C: lr = A2's bench12 lr x {0.5, 1, 2} on GPT {2.5e-4, 5e-4, 1e-3}, CIFAR-10 {1e-2, 2e-2, 4e-2}, SST-2 {5e-6, 1e-5,
+  2e-5}; LM {5e-4, 1e-3, 2e-3} (bench13 chose 2e-3, the lower edge, so the grid is extended downwards once).
+  AdamW: its earlier choice plus its grid edge extended once. GPT wd {3, 9} (lr 1e-3, beta2 0.95); CIFAR-10 lr {0.06,
+  0.12} (wd 0.05); SST-2 wd {0.03, 0.09} (lr 5e-5); LM lr 8e-3 with wd {0.3, 1.0} x beta2 {0.99, 0.999} (bench13 chose
+  wd 0.3, beta2 0.99, both at an edge). AdamW's total tuning on each task stays at or above C's.
+- Primary outcome (4 intervals): per task, paired-by-seed C - AdamW on the test metric (GPT and LM val_loss, CIFAR-10
+  test_acc, SST-2 val_acc), 95% t-interval, 8 seeds, t = 2.365. No multiplicity correction; say so with any claim.
+- Success (owner's rule): the interval excludes 0 in C's favour on at least one task and excludes 0 against C on none.
+  A tie on all four is not success. A gain is credited to the Gaussian only if C - Cng also excludes 0 that way.
+- Secondary (descriptive): C - P, P - AdamW, C - Cng per task; train loss, kurtosis, max |z|. Seeds 1-8 results are not
+  pooled with seeds 9-16.
+- If not success: NEXT_PLAN option 6 (publish the tie, with the LM loss stated). No further variant is tried on these seeds.
+- Budget (estimates): lm 39 runs, 8.8 T4-GPU-h; gptcifar 74 runs, 9.7; sst2 37 runs, 7.1. Results go to results/bench14/.

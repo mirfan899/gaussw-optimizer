@@ -1,0 +1,77 @@
+{
+ "tune_acc": 88.0,
+ "test_acc": 87.89,
+ "curve": [
+  [
+   1,
+   41.6
+  ],
+  [
+   2,
+   44.08
+  ],
+  [
+   3,
+   62.74
+  ],
+  [
+   4,
+   65.88
+  ],
+  [
+   5,
+   61.46
+  ],
+  [
+   6,
+   72.24
+  ],
+  [
+   7,
+   79.32
+  ],
+  [
+   8,
+   86.14
+  ],
+  [
+   9,
+   88.06
+  ],
+  [
+   10,
+   88.0
+  ]
+ ],
+ "kurtosis_mean": 2.8807586034139,
+ "kurtosis_max": 8.484867095947266,
+ "max_abs_z": 10.81767463684082,
+ "config": {
+  "task": "cifar",
+  "opt": "adamw",
+  "lr": 0.06,
+  "wd": 0.05,
+  "tau": 2.0,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": false,
+  "holdout": true,
+  "stat_beta": 0.0,
+  "no_gauss_bias": false,
+  "per_row": false,
+  "norm": "tensor",
+  "clip": null,
+  "beta2": 0.999,
+  "clip_mode": "hard",
+  "prenorm": false,
+  "factored": false,
+  "tau_warmup": 0,
+  "dispersion": "std",
+  "steps": 1760,
+  "epochs": 10,
+  "batch": 256,
+  "seed": 13,
+  "out": "/kaggle/working/cifar_adamw_s13.json"
+ },
+ "seconds": 156.0123851299286
+}

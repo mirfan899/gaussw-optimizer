@@ -1,0 +1,77 @@
+{
+ "tune_acc": 88.34,
+ "test_acc": 87.97,
+ "curve": [
+  [
+   1,
+   44.06
+  ],
+  [
+   2,
+   52.66
+  ],
+  [
+   3,
+   69.06
+  ],
+  [
+   4,
+   70.4
+  ],
+  [
+   5,
+   77.5
+  ],
+  [
+   6,
+   82.24
+  ],
+  [
+   7,
+   85.12
+  ],
+  [
+   8,
+   86.22
+  ],
+  [
+   9,
+   88.06
+  ],
+  [
+   10,
+   88.34
+  ]
+ ],
+ "kurtosis_mean": -0.7385818560918173,
+ "kurtosis_max": -0.42046117782592773,
+ "max_abs_z": 3.6332333087921143,
+ "config": {
+  "task": "cifar",
+  "opt": "gaussw",
+  "lr": 0.01,
+  "wd": 0.05,
+  "tau": 2.0,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": false,
+  "holdout": true,
+  "stat_beta": 0.0,
+  "no_gauss_bias": false,
+  "per_row": false,
+  "norm": "row",
+  "clip": null,
+  "beta2": 0.999,
+  "clip_mode": "hard",
+  "prenorm": false,
+  "factored": false,
+  "tau_warmup": 0,
+  "dispersion": "std",
+  "steps": 1760,
+  "epochs": 10,
+  "batch": 256,
+  "seed": 11,
+  "out": "/kaggle/working/cifar_P_s11.json"
+ },
+ "seconds": 156.35092997550964
+}

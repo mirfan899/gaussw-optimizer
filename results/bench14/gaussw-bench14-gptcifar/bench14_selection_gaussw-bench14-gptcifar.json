@@ -1,0 +1,70 @@
+{
+ "gpt/C": {
+  "name": "gpt_C_lr0.00025_s0",
+  "edge": true,
+  "all_failed": false,
+  "scores": [
+   [
+    "gpt_C_lr0.00025_s0",
+    1.465382797718048
+   ],
+   [
+    "gpt_C_lr0.0005_s0",
+    1.52329487323761
+   ],
+   [
+    "gpt_C_lr0.001_s0",
+    1.6913204312324523
+   ]
+  ]
+ },
+ "gpt/adamw": {
+  "name": "gpt_adamw_lr0.001_wd3_b0.95_s0",
+  "edge": true,
+  "all_failed": false,
+  "scores": [
+   [
+    "gpt_adamw_lr0.001_wd3_b0.95_s0",
+    1.4488403010368347
+   ],
+   [
+    "gpt_adamw_lr0.001_wd9_b0.95_s0",
+    1.6451638531684876
+   ]
+  ]
+ },
+ "cifar/C": {
+  "name": "cifar_C_lr0.01_s0",
+  "edge": true,
+  "all_failed": false,
+  "scores": [
+   [
+    "cifar_C_lr0.01_s0",
+    88.74
+   ],
+   [
+    "cifar_C_lr0.02_s0",
+    88.7
+   ],
+   [
+    "cifar_C_lr0.04_s0",
+    86.64
+   ]
+  ]
+ },
+ "cifar/adamw": {
+  "name": "cifar_adamw_lr0.06_wd0.05_b0.999_s0",
+  "edge": true,
+  "all_failed": false,
+  "scores": [
+   [
+    "cifar_adamw_lr0.06_wd0.05_b0.999_s0",
+    88.64
+   ],
+   [
+    "cifar_adamw_lr0.12_wd0.05_b0.999_s0",
+    88.26
+   ]
+  ]
+ }
+}

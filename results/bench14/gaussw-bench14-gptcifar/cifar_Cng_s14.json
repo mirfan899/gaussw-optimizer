@@ -1,0 +1,77 @@
+{
+ "tune_acc": 88.66,
+ "test_acc": 87.88,
+ "curve": [
+  [
+   1,
+   50.46
+  ],
+  [
+   2,
+   66.18
+  ],
+  [
+   3,
+   74.8
+  ],
+  [
+   4,
+   75.82
+  ],
+  [
+   5,
+   79.64
+  ],
+  [
+   6,
+   82.8
+  ],
+  [
+   7,
+   84.84
+  ],
+  [
+   8,
+   87.3
+  ],
+  [
+   9,
+   88.26
+  ],
+  [
+   10,
+   88.66
+  ]
+ ],
+ "kurtosis_mean": 1.1843866109848022,
+ "kurtosis_max": 2.9903411865234375,
+ "max_abs_z": 8.568595886230469,
+ "config": {
+  "task": "cifar",
+  "opt": "gaussw",
+  "lr": 0.01,
+  "wd": 0.05,
+  "tau": Infinity,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": true,
+  "holdout": true,
+  "stat_beta": 0.0,
+  "no_gauss_bias": true,
+  "per_row": false,
+  "norm": "row",
+  "clip": null,
+  "beta2": 0.999,
+  "clip_mode": "hard",
+  "prenorm": true,
+  "factored": false,
+  "tau_warmup": 0,
+  "dispersion": "mad",
+  "steps": 1760,
+  "epochs": 10,
+  "batch": 256,
+  "seed": 14,
+  "out": "/kaggle/working/cifar_Cng_s14.json"
+ },
+ "seconds": 155.77074575424194
+}

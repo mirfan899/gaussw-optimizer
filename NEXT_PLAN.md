@@ -1,5 +1,9 @@
 # NEXT_PLAN: what to try after bench12 (written 2026-12-05, plan only, nothing here has been run)
 
+**Outcome (2026-12-07).** Idea 1 was run as bench13 (stage 1, a thin GO) and bench14 (confirmation of the prenorm-MAD
+variant, seeds 9-16): not better than AdamW (wins CIFAR-10, loses GPT and the LM, ties SST-2). The owner chose option 6
+on 2026-12-07: publish the honest result. The paper already says it (sec:variant); ideas 2-5 are not pursued.
+
 Owner's rule: "after the results, if we get better on gaussw then no need to improvement, if not, plan new improvements."
 bench12 says **not better**, so this file is the plan. It changes no code, no notebook and no paper text.
 

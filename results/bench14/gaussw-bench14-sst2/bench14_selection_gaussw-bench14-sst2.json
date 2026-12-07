@@ -1,0 +1,36 @@
+{
+ "sst2/C": {
+  "name": "sst2_C_lr1e-05_s0",
+  "edge": false,
+  "all_failed": false,
+  "scores": [
+   [
+    "sst2_C_lr5e-06_s0",
+    93.8
+   ],
+   [
+    "sst2_C_lr1e-05_s0",
+    94.35
+   ],
+   [
+    "sst2_C_lr2e-05_s0",
+    94.25
+   ]
+  ]
+ },
+ "sst2/adamw": {
+  "name": "sst2_adamw_lr5e-05_wd0.03_b0.999_s0",
+  "edge": true,
+  "all_failed": false,
+  "scores": [
+   [
+    "sst2_adamw_lr5e-05_wd0.03_b0.999_s0",
+    94.65
+   ],
+   [
+    "sst2_adamw_lr5e-05_wd0.09_b0.999_s0",
+    94.55
+   ]
+  ]
+ }
+}

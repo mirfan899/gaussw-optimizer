@@ -1,0 +1,117 @@
+{
+ "tune_acc": 94.65,
+ "val_acc": 89.10550458715596,
+ "curve": [
+  [
+   102,
+   84.45
+  ],
+  [
+   204,
+   88.05
+  ],
+  [
+   306,
+   88.0
+  ],
+  [
+   408,
+   89.1
+  ],
+  [
+   510,
+   91.3
+  ],
+  [
+   612,
+   90.5
+  ],
+  [
+   714,
+   91.5
+  ],
+  [
+   816,
+   91.9
+  ],
+  [
+   918,
+   92.65
+  ],
+  [
+   1020,
+   93.3
+  ],
+  [
+   1122,
+   92.1
+  ],
+  [
+   1224,
+   93.7
+  ],
+  [
+   1326,
+   94.15
+  ],
+  [
+   1428,
+   93.9
+  ],
+  [
+   1530,
+   94.1
+  ],
+  [
+   1632,
+   94.35
+  ],
+  [
+   1734,
+   94.4
+  ],
+  [
+   1836,
+   94.05
+  ],
+  [
+   1938,
+   94.55
+  ],
+  [
+   2040,
+   94.65
+  ]
+ ],
+ "kurtosis_mean": 36.88665088226921,
+ "kurtosis_max": 1059.973388671875,
+ "max_abs_z": 222.25889587402344,
+ "config": {
+  "task": "sst2",
+  "opt": "adamw",
+  "lr": 5e-05,
+  "wd": 0.03,
+  "tau": 2.0,
+  "mode": "outward",
+  "floor": 0.0,
+  "normalize": false,
+  "holdout": true,
+  "stat_beta": 0.0,
+  "no_gauss_bias": false,
+  "per_row": false,
+  "norm": "tensor",
+  "clip": null,
+  "beta2": 0.999,
+  "clip_mode": "hard",
+  "prenorm": false,
+  "factored": false,
+  "tau_warmup": 0,
+  "dispersion": "std",
+  "steps": 2043,
+  "epochs": 1,
+  "batch": 32,
+  "seed": 0,
+  "out": "/kaggle/working/sst2_adamw_lr5e-05_wd0.03_b0.999_s0.json"
+ },
+ "seconds": 465.3802752494812
+}

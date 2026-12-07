@@ -148,6 +148,77 @@ def confirm():
             out += [tex(f"Mem{T}Aw", f"{r['adamw_MB']:.1f}"), tex(f"Mem{T}Gw", f"{r['gaussw_MB']:.1f}"), tex(f"Mem{T}Params", f"{r['param_MB']:.1f}")]
     return out + plots
 
+def paired(a, b, seeds, f):
+    """Mean of a - b over the seeds and its 95% t-interval (paired by seed): (mean, lo, hi, '$+m$', '$[lo, hi]$')."""
+    d = [a[x] - b[x] for x in seeds]; m = mean(d); h = T95[len(d) - 1] * sd(d) / len(d) ** 0.5
+    ms = f"{m:+{f}}"; ms = ms[1:] if float(ms) == 0 else ms                  # "-0.00" -> "0.00"
+    return m, m - h, m + h, f"${ms}$", f"$[{m - h:+{f}}, {m + h:+{f}}]$"
+
+
+def bench14():
+    """One-pass LM of the paper's GaussW (bench12, seeds 1-8) and the pre-registered bench14 confirmation of the
+    prenorm-MAD variant C (seeds 9-16; arms AdamW, P = paper GaussW, C, Cng = C with tau = infinity). Macros Tw* / Fo*."""
+    out, rows = [], []
+    def arm(folder, t, a, key):
+        runs = {d_["config"]["seed"]: d_ for fn in sorted(glob.glob(os.path.join(RES, folder, f"{t}_{a}_s*.json")))
+                for d_ in [json.load(open(fn))] if d_["config"]["seed"] > 0}
+        assert all(r[key] == r[key] for r in runs.values()), (folder, t, a)      # no NaN
+        return runs
+    # bench12: paper GaussW (P) against AdamW on the one-pass LM
+    b12 = os.path.join("bench12", "gaussw-bench12-lm")
+    P, A = arm(b12, "lm", "P", "val_loss"), arm(b12, "lm", "adamw", "val_loss")
+    sn = sorted(set(P) & set(A)); assert sn == list(range(1, 9)), sn
+    m, lo, hi, ms, ci = paired({x: P[x]["val_loss"] for x in sn}, {x: A[x]["val_loss"] for x in sn}, sn, ".3f")
+    assert lo > 0, "main.tex says AdamW is ahead of the paper's GaussW on the LM (bench12)"
+    out += [tex("TwLmN", str(len(sn))), tex("TwLmP", f"{mean([P[x]['val_loss'] for x in sn]):.3f}"),
+            tex("TwLmAw", f"{mean([A[x]['val_loss'] for x in sn]):.3f}"), tex("TwLmDAw", ms), tex("TwLmDAwCI", ci),
+            tex("TwLmPTrain", f"{mean([P[x]['train_loss'] for x in sn]):.3f}"),
+            tex("TwLmAwTrain", f"{mean([A[x]['train_loss'] for x in sn]):.3f}"),
+            tex("TwLmPLr", sci(P[sn[0]]["config"]["lr"])), tex("TwLmAwLr", sci(A[sn[0]]["config"]["lr"]))]
+    # bench13 stage 1: size of the family C was chosen from (one seed, held-out loss)
+    fam = glob.glob(os.path.join(RES, "bench13", "gaussw-bench13-lm", "lm_A2[rt]*_s0.json"))
+    out += [tex("ThFamN", str(len(fam))),
+            tex("ThAwN", str(len(glob.glob(os.path.join(RES, "bench13", "gaussw-bench13-lm", "lm_adamw_*_s0.json")))))]
+    # bench14
+    FT = (("gpt", "bench14/gaussw-bench14-gptcifar", "val_loss", min, ".3f", "GPT loss $\\downarrow$"),
+          ("cifar", "bench14/gaussw-bench14-gptcifar", "test_acc", max, ".2f", "CIFAR-10 $\\uparrow$"),
+          ("sst2", "bench14/gaussw-bench14-sst2", "val_acc", max, ".2f", "SST-2 $\\uparrow$"),
+          ("lm", "bench14/gaussw-bench14-lm", "val_loss", min, ".3f", "LM loss $\\downarrow$"))
+    verdict = {}
+    for t, folder, key, better, f, label in FT:
+        T = dict(TNAME, lm="Lm")[t]
+        R = {a: arm(folder, t, a, key) for a in ("adamw", "P", "C", "Cng")}
+        seeds = sorted(set.intersection(*[set(r) for r in R.values()]))
+        assert seeds == list(range(9, 17)), (t, seeds)                         # complete, as pre-registered
+        v = {a: {x: R[a][x][key] for x in seeds} for a in R}
+        for a, C in (("adamw", "Aw"), ("P", "P"), ("C", "C"), ("Cng", "Ng")):
+            out += [tex(f"Fo{T}{C}", f"{mean(list(v[a].values())):{f}}"), tex(f"Fo{T}{C}Sd", f"{sd(list(v[a].values())):{f}}")]
+        cells = []
+        for a, b, C in (("C", "adamw", "DAw"), ("C", "Cng", "DNg"), ("C", "P", "DP"), ("P", "adamw", "PDAw")):
+            m, lo, hi, ms, ci = paired(v[a], v[b], seeds, f)
+            good = (lo > 0) if better is max else (hi < 0); bad = (hi < 0) if better is max else (lo > 0)
+            verdict[t, C] = "better" if good else "worse" if bad else "tie"
+            out += [tex(f"Fo{T}{C}", ms), tex(f"Fo{T}{C}CI", ci)]
+            if C in ("DAw", "DNg"): cells.append(f"{ms} {ci}")
+        cc, ca = R["C"][seeds[0]]["config"], R["adamw"][seeds[0]]["config"]
+        out += [tex(f"Fo{T}CLr", sci(cc["lr"])), tex(f"Fo{T}AwLr", sci(ca["lr"])), tex(f"Fo{T}AwWd", f"{ca['wd']:g}"),
+                tex(f"Fo{T}AwBeta", f"{ca['beta2']:g}"), tex(f"Fo{T}CTau", f"{cc['tau']:g}")]
+        if "train_loss" in R["C"][seeds[0]]:
+            out += [tex(f"Fo{T}{C}Train", f"{mean([R[a][x]['train_loss'] for x in seeds]):.3f}")
+                    for a, C in (("adamw", "Aw"), ("P", "P"), ("C", "C"), ("Cng", "Ng"))]
+        if t == "sst2":                                                        # cost of the per-tensor medians
+            out.append(tex("FoSstCSlow", f"{mean([R['C'][x]['seconds'] for x in seeds]) / mean([R['Cng'][x]['seconds'] for x in seeds]):.1f}"))
+        rows.append(" & ".join([label] + [f"{mean(list(v[a].values())):{f}}" for a in ("adamw", "P", "C", "Cng")] + cells) + " \\\\")
+    out.append(tex("FoSeeds", str(len(seeds))))
+    # the prose of main.tex (sec:variant, abstract, limitations, conclusion) states these readings: fail if the data change
+    want = {("gpt", "DAw"): "worse", ("cifar", "DAw"): "better", ("sst2", "DAw"): "tie", ("lm", "DAw"): "worse",
+            ("gpt", "DNg"): "better", ("cifar", "DNg"): "better", ("sst2", "DNg"): "tie", ("lm", "DNg"): "better",
+            ("gpt", "DP"): "worse", ("cifar", "DP"): "better", ("sst2", "DP"): "better", ("lm", "DP"): "better",
+            ("gpt", "PDAw"): "worse", ("cifar", "PDAw"): "tie", ("sst2", "PDAw"): "worse", ("lm", "PDAw"): "worse"}
+    assert verdict == want, {k: (verdict[k], want[k]) for k in want if verdict[k] != want[k]}
+    out.append("\\newcommand{\\FoRows}{" + "\n".join(rows) + "}")
+    return out
+
 def main():
     data, out, plots = load(), [], []
     cells, budget, res_all, seeds = defaultdict(dict), defaultdict(dict), {}, set()
@@ -245,6 +316,7 @@ def main():
     out.append(tex("SstClipDivLr", " and ".join(sci(x) for x in bad) if bad else "--"))
 
     out += confirm()
+    tail = bench14()                                                     # appended last: earlier macros keep their order
     rows, brows = [], []
     for v, lab, state in ROWS:
         if v not in cells: continue
@@ -253,7 +325,7 @@ def main():
     out.append("\\newcommand{\\MainRows}{" + "\n".join(rows) + "}")
     out.append("\\newcommand{\\BudgetRows}{" + "\n".join(brows) + "}")
     out.append(tex("NSeeds", "/".join(str(x) for x in sorted(seeds))))
-    open(os.path.join(HERE, "results.tex"), "w").write("% generated by make_results.py, do not edit\n" + "\n".join(out + plots) + "\n")
+    open(os.path.join(HERE, "results.tex"), "w").write("% generated by make_results.py, do not edit\n" + "\n".join(out + plots + tail) + "\n")
     print("\n".join(rows)); print("\n".join(brows))
 
 

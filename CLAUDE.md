@@ -51,3 +51,8 @@ GPT and CIFAR-10, not SST-2. In paper sec:confirm (macros CgSeeds=8, Cg*DNg*). S
 Optional GaussW args (clip_mode tanh, prenorm, factored, tau_warmup, dispersion mad; defaults = paper, bit-identical) and
 `--task lm` (one-pass TinyStories). Pre-registration in PROTOCOL.md; notebooks from make_bench12.py in
 /root/irfan/kaggle-gaussw-notes/gaussw-bench12-{main,lm} (not pushed). Paper v1 unchanged.
+
+## bench14 (2026-12-07): confirmation of the prenorm-MAD variant C, verdict NOT BETTER
+C - AdamW, seeds 9-16: GPT +0.033 [+0.025, +0.041] and LM +0.036 [+0.031, +0.041] (AdamW better), CIFAR-10 +0.59
+[+0.40, +0.79] (C better, C - Cng also excludes 0), SST-2 +0.16 [-0.22, +0.53] (not shown). All 150 runs present.
+Paper: new sec:variant + Table 5 (macros Tw*/Th*/Fo* from make_results.bench14()), abstract/limitations/conclusion say AdamW wins the LM; 12 pages.

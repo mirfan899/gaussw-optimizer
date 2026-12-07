@@ -369,3 +369,112 @@ GaussW, per-row, step cap & 2$^\dagger$ & 2$^\dagger$ & 6$^\dagger$ \\}
 \def\SstCurveRow{(105,83.333) (210,85.130) (315,86.047) (420,87.424) (525,88.303) (630,87.385) (735,88.876) (840,88.456) (945,88.685) (1050,89.373) (1155,89.450) (1260,89.794) (1365,89.832) (1470,89.908) (1575,90.291) (1680,90.099) (1785,90.405) (1890,90.558) (1995,90.252) (2100,90.291)}
 \def\SstCurveRowDiv{(105,76.376) (210,79.759) (315,64.851) (420,68.291) (525,64.736) (630,64.736) (735,50.917) (840,50.917) (945,50.917) (1050,50.917) (1155,50.917) (1260,50.917) (1365,50.917) (1470,50.917) (1575,50.917) (1680,50.917) (1785,50.917) (1890,50.917) (1995,50.917) (2100,50.917)}
 \def\SstCurveClip{(105,84.060) (210,84.576) (315,86.296) (420,86.984) (525,85.608) (630,85.436) (735,87.328) (840,87.156) (945,85.665) (1050,87.672) (1155,86.697) (1260,88.131) (1365,89.220) (1470,88.991) (1575,89.106) (1680,88.761) (1785,89.163) (1890,89.220) (1995,89.048) (2100,89.048)}
+\newcommand{\TwLmN}{8}
+\newcommand{\TwLmP}{0.734}
+\newcommand{\TwLmAw}{0.690}
+\newcommand{\TwLmDAw}{$+0.044$}
+\newcommand{\TwLmDAwCI}{$[+0.036, +0.052]$}
+\newcommand{\TwLmPTrain}{0.737}
+\newcommand{\TwLmAwTrain}{0.690}
+\newcommand{\TwLmPLr}{$2\cdot10^{-3}$}
+\newcommand{\TwLmAwLr}{$4\cdot10^{-3}$}
+\newcommand{\ThFamN}{24}
+\newcommand{\ThAwN}{24}
+\newcommand{\FoGptAw}{1.672}
+\newcommand{\FoGptAwSd}{0.006}
+\newcommand{\FoGptP}{1.689}
+\newcommand{\FoGptPSd}{0.015}
+\newcommand{\FoGptC}{1.705}
+\newcommand{\FoGptCSd}{0.009}
+\newcommand{\FoGptNg}{1.806}
+\newcommand{\FoGptNgSd}{0.014}
+\newcommand{\FoGptDAw}{$+0.033$}
+\newcommand{\FoGptDAwCI}{$[+0.025, +0.041]$}
+\newcommand{\FoGptDNg}{$-0.101$}
+\newcommand{\FoGptDNgCI}{$[-0.115, -0.086]$}
+\newcommand{\FoGptDP}{$+0.016$}
+\newcommand{\FoGptDPCI}{$[+0.005, +0.028]$}
+\newcommand{\FoGptPDAw}{$+0.017$}
+\newcommand{\FoGptPDAwCI}{$[+0.003, +0.030]$}
+\newcommand{\FoGptCLr}{$2.5\cdot10^{-4}$}
+\newcommand{\FoGptAwLr}{$10^{-3}$}
+\newcommand{\FoGptAwWd}{3}
+\newcommand{\FoGptAwBeta}{0.95}
+\newcommand{\FoGptCTau}{1}
+\newcommand{\FoGptAwTrain}{1.186}
+\newcommand{\FoGptPTrain}{1.038}
+\newcommand{\FoGptCTrain}{1.203}
+\newcommand{\FoGptNgTrain}{1.091}
+\newcommand{\FoCfAw}{87.63}
+\newcommand{\FoCfAwSd}{0.23}
+\newcommand{\FoCfP}{87.76}
+\newcommand{\FoCfPSd}{0.28}
+\newcommand{\FoCfC}{88.22}
+\newcommand{\FoCfCSd}{0.30}
+\newcommand{\FoCfNg}{87.68}
+\newcommand{\FoCfNgSd}{0.12}
+\newcommand{\FoCfDAw}{$+0.59$}
+\newcommand{\FoCfDAwCI}{$[+0.40, +0.79]$}
+\newcommand{\FoCfDNg}{$+0.54$}
+\newcommand{\FoCfDNgCI}{$[+0.31, +0.78]$}
+\newcommand{\FoCfDP}{$+0.46$}
+\newcommand{\FoCfDPCI}{$[+0.21, +0.72]$}
+\newcommand{\FoCfPDAw}{$+0.13$}
+\newcommand{\FoCfPDAwCI}{$[-0.14, +0.40]$}
+\newcommand{\FoCfCLr}{$10^{-2}$}
+\newcommand{\FoCfAwLr}{$6\cdot10^{-2}$}
+\newcommand{\FoCfAwWd}{0.05}
+\newcommand{\FoCfAwBeta}{0.999}
+\newcommand{\FoCfCTau}{2}
+\newcommand{\FoSstAw}{90.32}
+\newcommand{\FoSstAwSd}{0.47}
+\newcommand{\FoSstP}{89.59}
+\newcommand{\FoSstPSd}{0.68}
+\newcommand{\FoSstC}{90.48}
+\newcommand{\FoSstCSd}{0.27}
+\newcommand{\FoSstNg}{90.48}
+\newcommand{\FoSstNgSd}{0.45}
+\newcommand{\FoSstDAw}{$+0.16$}
+\newcommand{\FoSstDAwCI}{$[-0.22, +0.53]$}
+\newcommand{\FoSstDNg}{$0.00$}
+\newcommand{\FoSstDNgCI}{$[-0.37, +0.37]$}
+\newcommand{\FoSstDP}{$+0.89$}
+\newcommand{\FoSstDPCI}{$[+0.42, +1.36]$}
+\newcommand{\FoSstPDAw}{$-0.73$}
+\newcommand{\FoSstPDAwCI}{$[-1.40, -0.06]$}
+\newcommand{\FoSstCLr}{$10^{-5}$}
+\newcommand{\FoSstAwLr}{$5\cdot10^{-5}$}
+\newcommand{\FoSstAwWd}{0.03}
+\newcommand{\FoSstAwBeta}{0.999}
+\newcommand{\FoSstCTau}{2}
+\newcommand{\FoSstCSlow}{5.5}
+\newcommand{\FoLmAw}{0.663}
+\newcommand{\FoLmAwSd}{0.002}
+\newcommand{\FoLmP}{0.731}
+\newcommand{\FoLmPSd}{0.004}
+\newcommand{\FoLmC}{0.699}
+\newcommand{\FoLmCSd}{0.005}
+\newcommand{\FoLmNg}{0.817}
+\newcommand{\FoLmNgSd}{0.012}
+\newcommand{\FoLmDAw}{$+0.036$}
+\newcommand{\FoLmDAwCI}{$[+0.031, +0.041]$}
+\newcommand{\FoLmDNg}{$-0.118$}
+\newcommand{\FoLmDNgCI}{$[-0.127, -0.108]$}
+\newcommand{\FoLmDP}{$-0.032$}
+\newcommand{\FoLmDPCI}{$[-0.037, -0.027]$}
+\newcommand{\FoLmPDAw}{$+0.068$}
+\newcommand{\FoLmPDAwCI}{$[+0.064, +0.071]$}
+\newcommand{\FoLmCLr}{$2\cdot10^{-3}$}
+\newcommand{\FoLmAwLr}{$8\cdot10^{-3}$}
+\newcommand{\FoLmAwWd}{0.3}
+\newcommand{\FoLmAwBeta}{0.99}
+\newcommand{\FoLmCTau}{1}
+\newcommand{\FoLmAwTrain}{0.664}
+\newcommand{\FoLmPTrain}{0.733}
+\newcommand{\FoLmCTrain}{0.700}
+\newcommand{\FoLmNgTrain}{0.818}
+\newcommand{\FoSeeds}{8}
+\newcommand{\FoRows}{GPT loss $\downarrow$ & 1.672 & 1.689 & 1.705 & 1.806 & $+0.033$ $[+0.025, +0.041]$ & $-0.101$ $[-0.115, -0.086]$ \\
+CIFAR-10 $\uparrow$ & 87.63 & 87.76 & 88.22 & 87.68 & $+0.59$ $[+0.40, +0.79]$ & $+0.54$ $[+0.31, +0.78]$ \\
+SST-2 $\uparrow$ & 90.32 & 89.59 & 90.48 & 90.48 & $+0.16$ $[-0.22, +0.53]$ & $0.00$ $[-0.37, +0.37]$ \\
+LM loss $\downarrow$ & 0.663 & 0.731 & 0.699 & 0.817 & $+0.036$ $[+0.031, +0.041]$ & $-0.118$ $[-0.127, -0.108]$ \\}

@@ -42,7 +42,12 @@ tasks (GPT loss \CgGptDAw, CIFAR-10 \CgCfDAw{} points, SST-2 \CgSstDAw{} points)
 keeps half of AdamW's optimizer state, which we measure. When training from scratch, removing the Gaussian makes
 GaussW worse at every learning rate tested, and a pre-registered \CgNgN{}-seed ablation confirms this on both from-scratch tasks. GaussW keeps weight distributions close to their initialisation, with smaller maximum z-scores
 and a smaller loss increase under 4-bit quantization. Fine-tuning DistilBERT diverges at AdamW's preferred learning
-rate unless each coordinate's step is capped. All results are from small models with \NSeeds{} seeds (exploratory) or \CgSeeds{} seeds (confirmation); we state where
+rate unless each coordinate's step is capped. On a language model trained in a single pass over its data, where
+overfitting cannot help, AdamW is better than GaussW (test loss difference \TwLmDAw, interval \TwLmDAwCI). A variant with
+gradient pre-normalisation and median-based z-scores, chosen on held-out data and tested under a second pre-registration
+on \FoSeeds{} further seeds, is better than AdamW on CIFAR-10 (\FoCfDAw{} points) but worse than AdamW on the GPT and on the
+language model, and tied on SST-2; on those seeds GaussW itself is also behind AdamW on the GPT and SST-2. No version
+of GaussW we tested is better than AdamW overall. All results are from small models with \NSeeds{} seeds (exploratory) or \CgSeeds{} seeds (confirmation); we state where
 the tuning budgets of the methods differ.
 \end{abstract}
 
@@ -68,6 +73,8 @@ its tensor, applied only to steps that move the weight outward. Our contribution
         ablation without the Gaussian, reporting each method's tuning budget and confidence intervals,
         and a confirmation with settings, seeds and allowed claims fixed in advance (\cref{sec:exp,sec:confirm}); when training from scratch, the Gaussian improves normalised momentum at every learning
         rate tested;
+  \item a negative result on a one-pass language model without overfitting, where AdamW is better than GaussW and
+        than a variant built to close the gap, tested under a second pre-registration (\cref{sec:variant});
   \item a failure analysis of fine-tuning, where normalisation lets a few coordinates take steps much larger than
         $\eta$, and a per-coordinate step cap that removes the divergence (\cref{sec:finetune}).
 \end{itemize}
@@ -436,6 +443,82 @@ training if fp32 master weights are retained for numerical precision of $z_i$ an
 activations and transient step buffers in unfused PyTorch also contribute to peak allocation, total training memory
 savings will be smaller when activations dominate; we did not measure GPU peak memory or wall-clock time.
 
+\subsection{A language model without overfitting, and a variant}
+\label{sec:variant}
+\paragraph{One-pass language model.} The GPT task overfits, so a tie there cannot separate optimisation from
+regularisation. After the confirmation we therefore added a fourth task, again with rules written down before the runs:
+the same GPT, at byte level, trained on TinyStories~\citep{eldan2023tinystories} for 4{,}000 steps of 64 sequences of
+length 256, about 65.5M characters, each seen once. No example is repeated, so training and test loss agree and a lower
+loss means faster learning. Settings are chosen on the next 2M training characters, and the test metric is the loss on
+the first 2M characters of the TinyStories validation split, scored once. AdamW and GaussW (per-row normalisation,
+$\tau=1$ and $\lambda=0.1$ as on the GPT) were tuned on the same grid of four learning rates with one seed and then run
+on seeds 1--\TwLmN.
+
+On this task AdamW is better than GaussW: test loss \TwLmAw{} against \TwLmP{}, paired difference GaussW minus AdamW
+\TwLmDAw{} with 95\% interval \TwLmDAwCI{} over \TwLmN{} seeds. The training losses are \TwLmAwTrain{} and \TwLmPTrain,
+so the gap is in fitting the data, not in generalisation. AdamW's chosen learning rate (\TwLmAwLr) was the largest of
+its grid, so its result here is, if anything, pessimistic for AdamW.
+
+\paragraph{The prenorm-MAD variant.} We then looked for a version of GaussW that closes this gap. Three prototypes
+(a smooth step cap, gradient pre-normalisation, and a factored second moment under the momentum) were each run on all
+four tasks with eight seeds, and two further options were screened on one seed; all of them remained behind AdamW on the
+language model. A family of \ThFamN{} settings built on pre-normalisation
+(z-scores per tensor or per row, standard deviation or median absolute deviation, $\tau\in\{1,2\}$, three learning
+rates) was then compared on the language model's held-out loss with one seed, next to \ThAwN{} AdamW settings. The
+family's best member defines the variant tested below, which we call the \emph{prenorm-MAD variant}. It differs from
+per-row GaussW in two main ways. \emph{Pre-normalisation:} the gradient is divided by its per-row RMS before it enters
+the momentum, $M_t=\beta M_{t-1}+(1-\beta)\,G_t/(\RMS_{\mathcal{G}}(G_t)+\epsilon)$, so that a single batch with a large
+gradient cannot dominate $M_t$; the momentum is still normalised as in \cref{eq:dir}. \emph{MAD z-scores:} the z-score
+uses the median and the median absolute deviation of the tensor, $z_i=(w_i-\operatorname{med}W)/(1.4826\,\operatorname{MAD}W)$,
+which a few outlying weights cannot inflate, and ``outward'' means away from the median. In addition, the multiplier
+$s$ is divided by its mean over the tensor, and biases and normalisation parameters get no Gaussian. Because this variant
+was picked from a \ThFamN-member family on one seed and one task, the selection is optimistic, and it needed a test on fresh seeds.
+
+\paragraph{Second confirmation.} That test was fixed in advance in the same protocol file. On each of the four tasks we ran
+AdamW, GaussW at its confirmation setting (not re-tuned), the variant, and the variant with $\tau=\infty$ as the only
+change, on \FoSeeds{} new seeds (9--16), with the test metric scored once; results from seeds 1--8 are not pooled with these. The variant's
+learning rate was chosen on held-out data from three values per task (one seed; $\tau$ and $\lambda$ as for GaussW). AdamW kept its earlier held-out
+choice, and its grid was extended by one step beyond each edge that choice had been on (weight decay on the GPT and
+SST-2, learning rate on CIFAR-10, weight decay and $\beta_2$ on the language model); the earlier choice won on every
+task. The primary outcome is the paired difference variant minus AdamW per task, and the rule for success was that
+its 95\% interval excludes zero in the variant's favour on at least one task and against it on none.
+
+\begin{table}[t]
+  \centering
+  \caption{Second confirmation (means over \FoSeeds{} fresh seeds, 9--16; test metric scored once). ``GaussW'' is the
+  optimizer of \cref{tab:confirm} at the same settings; ``variant'' is the prenorm-MAD variant and ``no Gauss.''\ the
+  variant with $\tau=\infty$. The last two columns are paired differences with 95\% $t$-intervals; for the two losses
+  a positive difference means that the variant is worse.}
+  \label{tab:variant}
+  \footnotesize
+  \setlength{\tabcolsep}{1.5pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    Task & AdamW & GaussW & variant & no Gauss. & variant $-$ AdamW & variant $-$ no Gauss. \\
+    \midrule
+    \FoRows
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\Cref{tab:variant} shows that the rule is not met. The variant is better than AdamW on CIFAR-10 (\FoCfDAw{} points,
+interval \FoCfDAwCI), worse than AdamW on the GPT (\FoGptDAw, \FoGptDAwCI) and on the language model (\FoLmDAw,
+\FoLmDAwCI), and tied with it on SST-2 (\FoSstDAw{} points, \FoSstDAwCI). On the language model the variant
+roughly halves the gap of GaussW to AdamW (variant minus GaussW \FoLmDP, \FoLmDPCI) but does not close it, and the training
+losses have the same order (AdamW \FoLmAwTrain, variant \FoLmCTrain, GaussW \FoLmPTrain). Removing the Gaussian makes the
+variant worse on the GPT, on CIFAR-10 and on the language model (last column), and makes no difference on SST-2, so
+the CIFAR-10 gain over AdamW can be attributed to the Gaussian multiplier. That gain is \FoCfDAw{} points, under one
+point of accuracy.
+
+Three cautions apply. The four primary intervals are not corrected for multiplicity. The variant's chosen learning
+rate is the smallest of its three values on the GPT (\FoGptCLr) and on CIFAR-10 (\FoCfCLr), so it may be under-tuned
+there, which could account for part of its loss on the GPT. And in secondary comparisons, which the protocol
+treats as descriptive, GaussW itself is behind AdamW on these seeds not only on the language model (\FoLmPDAw,
+\FoLmPDAwCI) but also on the GPT (\FoGptPDAw, \FoGptPDAwCI) and on SST-2 (\FoSstPDAw{} points, \FoSstPDAwCI), with
+CIFAR-10 tied (\FoCfPDAwCI): the tie with AdamW of \cref{tab:confirm} on the GPT and SST-2 was not repeated on the
+new seeds. The median-based statistics also cost time: on SST-2 a run of the variant took \FoSstCSlow{} times as long as
+the same run without the Gaussian.
+
 \subsection{Fine-tuning}
 \label{sec:finetune}
 Fine-tuning is where GaussW without a step cap falls short (\cref{fig:curves}, right). With per-tensor normalisation
@@ -458,8 +541,13 @@ $c=\GptClipCap$ on the GPT and CIFAR-10), so it adds a hyperparameter. On the GP
 \section{Limitations}
 The models are small (a 3M-parameter GPT, a CNN and DistilBERT), the GPT task overfits, and each number is a mean
 over only \NSeeds{} seeds, so most confidence intervals are wide. In the exploratory tables, hyperparameters including $\tau$ and $c$ were
-selected on the reported validation and test sets; only the confirmation (\cref{sec:confirm}) selects on held-out data, and
-it finds no significant difference from AdamW. Tuning budgets differ between methods (\cref{tab:budget}): AdamW's
+selected on the reported validation and test sets; only the confirmations (\cref{sec:confirm,sec:variant}) select on held-out data. The first finds no significant difference
+from AdamW on three tasks. On the one-pass language model, the only task without overfitting, AdamW is better than
+GaussW and better than the prenorm-MAD variant, and we have no version of GaussW that matches AdamW there. The variant
+was reached after three prototypes and a \ThFamN-member family had been tried; its one gain over AdamW (CIFAR-10) is under
+one point and is one of four uncorrected intervals, and it is worse than AdamW on the GPT, where its learning rate lay
+at the edge of a three-value grid. On the second set of seeds GaussW itself was behind AdamW on the GPT and SST-2, so its tie
+with AdamW on those tasks is not established. Tuning budgets differ between methods (\cref{tab:budget}): AdamW's
 weight decay was tuned only on the GPT, GaussW's $\tau$ on the GPT and CIFAR-10, and the per-row and capped variants were run at
 few learning rates. Several best settings lie at the edge of their grids. We report the measured persistent size of the optimizer state in
 float32 and analytical static memory breakdowns, not GPU peak training memory (which includes activations and transient
@@ -472,7 +560,9 @@ momentum with a single buffer. When training from scratch, the Gaussian multipli
 every learning rate we tried; in fine-tuning it makes no difference. Against AdamW, exploratory results favour per-tensor GaussW on a small, overfitting GPT and tie on CIFAR-10, but the
 confirmation with held-out selection finds no significant difference on any of the three tasks, while GaussW beats SGD with
 momentum and keeps half of AdamW's optimizer state; its weights keep a distribution close to their initialisation and quantize with a smaller loss increase. Fine-tuning needs a
-per-coordinate step cap. Equal tuning budgets, more seeds and larger models, including comparisons with Adam-mini and
+per-coordinate step cap. On a one-pass language model, where a lower loss cannot come from regularisation, AdamW is better than GaussW, and a
+prenorm-MAD variant chosen to close that gap reduces it but remains worse than AdamW there and on the GPT, while beating AdamW by
+less than one point on CIFAR-10. We therefore do not have a version of GaussW that is better than AdamW overall. Equal tuning budgets, more seeds and larger models, including comparisons with Adam-mini and
 Lion at matched memory, are needed before GaussW can be recommended over AdamW.
 
 \bibliography{references}

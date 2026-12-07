@@ -29,6 +29,11 @@ tasks (GPT loss \CgGptDAw, CIFAR-10 \CgCfDAw{} points, SST-2 \CgSstDAw{} points)
 keeps half of AdamW's optimizer state, which we measure. When training from scratch, removing the Gaussian makes
 GaussW worse at every learning rate tested. GaussW keeps weight distributions close to their initialisation, with smaller maximum z-scores
 and a smaller loss increase under 4-bit quantization. Fine-tuning DistilBERT diverges at AdamW's preferred learning
-rate unless each coordinate's step is capped. All results are from small models with \NSeeds{} seeds (exploratory) or \CgSeeds{} seeds (confirmation); we state where
+rate unless each coordinate's step is capped. On a language model trained in a single pass over its data, where
+overfitting cannot help, AdamW is better than GaussW (test loss difference \TwLmDAw, interval \TwLmDAwCI). A variant with
+gradient pre-normalisation and median-based z-scores, chosen on held-out data and tested under a second pre-registration
+on \FoSeeds{} further seeds, is better than AdamW on CIFAR-10 (\FoCfDAw{} points) but worse than AdamW on the GPT and on the
+language model, and tied on SST-2; on those seeds GaussW itself is also behind AdamW on the GPT and SST-2. No version
+of GaussW we tested is better than AdamW overall. All results are from small models with \NSeeds{} seeds (exploratory) or \CgSeeds{} seeds (confirmation); we state where
 the tuning budgets of the methods differ.
 \end{document}

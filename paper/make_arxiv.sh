@@ -12,7 +12,7 @@ python3 - <<'PY'
 s = open("main.tex").read()
 for old, new in [
     ("\\author{Anonymous authors\\\\Paper under double-blind review}",
-     "\\author{Muhammad Irfan \\\\\nIndependent Researcher \\\\\n\\texttt{mirfan.mscs15seecs@seecs.edu.pk}}\n\\iclrfinalcopy"),
+     "\\author{Muhammad Irfan \\\\\nIndependent Researcher \\\\\n\\texttt{virtuoso.irfan@gmail.com}}\n\\iclrfinalcopy"),
     ("\\maketitle", "\\maketitle\n\\lhead{Preprint} % the style sets the conference header inside \\maketitle"),
     ("\\usepackage{hyperref}",
      "\\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}"),

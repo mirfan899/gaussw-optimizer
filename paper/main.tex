@@ -25,6 +25,7 @@
 \title{GaussW: Momentum with Per-Weight Step Sizes\\from the Weight Distribution}
 \author{Anonymous authors\\Paper under double-blind review}
 
+\raggedbottom % pages end where the text ends instead of stretching the space between paragraphs
 \begin{document}
 \maketitle
 
@@ -120,7 +121,7 @@ per-group normalisation; our unit tests check this identity. \Cref{fig:scale} pl
   \centering
   \begin{tikzpicture}
     \begin{axis}[gw, width=0.5\linewidth, height=4.2cm, xlabel={weight z-score $z$}, ylabel={multiplier $g_\tau(z)$},
-      domain=-5:5, samples=101, ymin=0, ymax=1.08, legend pos=outer north east]
+      domain=-5:5, samples=101, ymin=0, ymax=1.08, legend pos=outer north east, legend cell align=left]
       \addplot[gray, dashed, mark=none] {1}; \addlegendentry{$\tau=\infty$ (no Gaussian)}
       \addplot[orange!80!black, mark=none] {exp(-x^2/8)}; \addlegendentry{$\tau=2$}
       \addplot[blue!70!black, mark=none] {exp(-x^2/2)}; \addlegendentry{$\tau=1$}

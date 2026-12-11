@@ -1,5 +1,21 @@
 # GaussW: an optimizer with Gaussian z-score step sizes
 
+## Paper
+
+**GaussW: Momentum with Per-Weight Step Sizes from the Weight Distribution**
+Muhammad Irfan, 2026. Preprint on Zenodo: [doi.org/10.5281/zenodo.25080188](https://doi.org/10.5281/zenodo.25080188)
+
+```bibtex
+@misc{irfan2026gaussw,
+  author    = {Irfan, Muhammad},
+  title     = {GaussW: Momentum with Per-Weight Step Sizes from the Weight Distribution},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25080188},
+  url       = {https://doi.org/10.5281/zenodo.25080188}
+}
+```
+
 **Full description with diagrams, the drawbacks of existing optimizers and what GaussW proposes:
 [docs/OPTIMIZER.md](docs/OPTIMIZER.md).**
 

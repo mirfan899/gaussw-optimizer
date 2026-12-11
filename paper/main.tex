@@ -432,7 +432,7 @@ worse on the GPT (\CgGptNg{} against \CgGptGw; GaussW minus ablation \CgGptDNg, 
 (\CgCfDNg{} points, CI \CgCfDNgCI), and makes no significant difference on SST-2 (\CgSstDNg{}, CI \CgSstDNgCI). This tests the
 Gaussian at GaussW's tuned setting, not normalised momentum at its own best setting, which the exploratory ablation covers.
 
-\paragraph{Optimizer state and memory footprint.} We measured the bytes of the per-parameter tensors each optimizer keeps
+\paragraph{Optimizer state and memory footprint (\cref{fig:memory}).} We measured the bytes of the per-parameter tensors each optimizer keeps
 after one step (\texttt{mem\_measure.py}, float32). AdamW holds \MemGptAw{} MB for the \MemGptParams{} MB GPT,
 \MemCfAw{} MB for the \MemCfParams{} MB CNN and \MemSstAw{} MB for DistilBERT (\MemSstParams{} MB of weights); GaussW
 holds \MemGptGw{}, \MemCfGw{} and \MemSstGw{} MB, as SGD with momentum does, with zero extra persistent state for
@@ -442,6 +442,36 @@ Including weights and gradients, halving the optimizer state reduces total stati
 training if fp32 master weights are retained for numerical precision of $z_i$ and small outward updates. Because
 activations and transient step buffers in unfused PyTorch also contribute to peak allocation, total training memory
 savings will be smaller when activations dominate; we did not measure GPU peak memory or wall-clock time.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.1cm}, gw, width=0.37\textwidth, height=3.2cm,
+  xbar stacked, /pgf/bar width=9pt, xmin=0, symbolic y coords={GaussW,AdamW}, ytick=data, enlarge y limits=0.45,
+  xlabel={MB (fp32)}, grid=none, every axis plot/.append style={draw=none, mark=none}]
+\nextgroupplot[title={GPT}]
+\addplot[fill=gray!55] coordinates {(\MemGptParams,AdamW) (\MemGptParams,GaussW)};
+\addplot[fill=gray!25] coordinates {(\MemGptParams,AdamW) (\MemGptParams,GaussW)};
+\addplot[fill=orange!70] coordinates {(\MemGptAw,AdamW) (\MemGptGw,GaussW)};
+\nextgroupplot[title={CNN (CIFAR-10)}]
+\addplot[fill=gray!55] coordinates {(\MemCfParams,AdamW) (\MemCfParams,GaussW)};
+\addplot[fill=gray!25] coordinates {(\MemCfParams,AdamW) (\MemCfParams,GaussW)};
+\addplot[fill=orange!70] coordinates {(\MemCfAw,AdamW) (\MemCfGw,GaussW)};
+\nextgroupplot[title={DistilBERT (SST-2)}, legend to name=memleg, legend columns=3,
+  legend style={font=\scriptsize, draw=none}, legend image code/.code={\draw[#1, draw=none] (0cm,-0.1cm) rectangle (0.3cm,0.1cm);}]
+\addplot[fill=gray!55] coordinates {(\MemSstParams,AdamW) (\MemSstParams,GaussW)};
+\addplot[fill=gray!25] coordinates {(\MemSstParams,AdamW) (\MemSstParams,GaussW)};
+\addplot[fill=orange!70] coordinates {(\MemSstAw,AdamW) (\MemSstGw,GaussW)};
+\legend{weights, gradients, optimizer state (measured)}
+\end{groupplot}
+\end{tikzpicture}\\[2pt]
+\pgfplotslegendfromname{memleg}
+\caption{Static training memory per model in fp32: weights, gradients and the optimizer state. The optimizer state is
+measured (\texttt{mem\_measure.py}); weights and gradients are the parameter count times 4 bytes. GaussW keeps one buffer
+where AdamW keeps two, so its static memory is three quarters of AdamW's. Activations and peak GPU memory are not
+included.}
+\label{fig:memory}
+\end{figure}
 
 \subsection{A language model without overfitting, and a variant}
 \label{sec:variant}

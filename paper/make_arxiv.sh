@@ -12,11 +12,12 @@ python3 - <<'PY'
 s = open("main.tex").read()
 for old, new in [
     ("\\author{Anonymous authors\\\\Paper under double-blind review}",
-     "\\author{Muhammad Irfan \\\\\nIndependent Researcher \\\\\n\\texttt{virtuoso.irfan@gmail.com}}\n\\iclrfinalcopy"),
+     "\\author{Muhammad Irfan \\\\\nIndependent Researcher \\\\\n\\texttt{virtuoso.irfan@gmail.com} \\\\\nCode: \\url{https://github.com/mirfan899/gaussw-optimizer}}\n\\iclrfinalcopy"),
     ("\\maketitle", "\\maketitle\n\\lhead{Preprint} % the style sets the conference header inside \\maketitle"),
     ("\\usepackage{hyperref}",
      "\\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}"),
-    ("(\\texttt{PROTOCOL.md} in the code repository)", "(a protocol file, available from the author on request)"),
+    ("(\\texttt{PROTOCOL.md} in the code repository)",
+     "(\\href{https://github.com/mirfan899/gaussw-optimizer/blob/main/PROTOCOL.md}{\\texttt{PROTOCOL.md}} in the code repository)"),
 ]:
     assert s.count(old) == 1, old[:60]
     s = s.replace(old, new)

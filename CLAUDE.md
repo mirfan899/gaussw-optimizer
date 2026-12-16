@@ -1,7 +1,7 @@
 # GaussW optimizer
 See README.md for the idea and variants. Rules: run tests and benchmarks on Kaggle (account mirfan899, notebook in
 /root/irfan/kaggle-gaussw, check every imported file has a `%%writefile` cell), never on the VPS; compare against an
-AdamW tuned on the same learning-rate grid; take numbers only from result JSONs; push with mirfan899; repo is private.
+AdamW tuned on the same learning-rate grid; take numbers only from result JSONs; push with mirfan899; repo is public (since 2026-12-16, linked from arXiv:2612.23077).
 
 ## Results (2026-11-18, results/bench1 = first run GPT, results/bench2 = rerun; 2 seeds each)
 - GPT (tiny-shakespeare, 3000 steps): gaussw_out_t1 lr4e-3 val 1.450 (1.447/1.453). Best AdamW with strong decay

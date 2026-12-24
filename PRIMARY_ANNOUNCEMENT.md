@@ -2,7 +2,7 @@
 
 - **Outlet:** Primary (theprimary.com)
 - **Interview:** [PRIMARY_INTERVIEW.md](PRIMARY_INTERVIEW.md)
-- **Article:** [link]
+- **Article:** https://theprimary.com/ai-tech/2026-12-24/gaussw-neural-network-optimizer-memory-outliers
 - **Paper:** https://arxiv.org/abs/2612.23077
 
 ---
@@ -19,7 +19,7 @@ What I found on small models:
 
 I've also reported where it falls short: on single-pass language model training, AdamW is still better, and fine-tuning needs a per-coordinate step cap. The big open question is whether these benefits hold at scale.
 
-📰 Article: [link]
+📰 Article: https://theprimary.com/ai-tech/2026-12-24/gaussw-neural-network-optimizer-memory-outliers
 📄 Paper: https://arxiv.org/abs/2612.23077
 💻 Code: https://github.com/mirfan899/gaussw-optimizer
 
